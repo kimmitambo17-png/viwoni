@@ -1,0 +1,18 @@
+﻿# dependencies
+node_modules/
+.pnp/
+.pnp.*
+
+# next.js
+.next/
+out/
+build/
+
+# local env files (never commit)
+.env*
+!.env.example
+
+# logs & misc
+*.log
+npm-debug.log*
+.DS_Store
