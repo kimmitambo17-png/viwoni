@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Action, CommitBody, CommitResult, prepare } from "../lib/actions.ts";
 import { appendConversation, ConversationHistorySchema, MAX_HISTORY_MESSAGES, promptInputReducer, toGeminiContents } from "../lib/conversation.ts";
 import { notifyDataChanged, subscribeToDataChanges } from "../lib/data-refresh.ts";
+import { applyTheme, isTheme, readSavedTheme, saveTheme, THEME_STORAGE_KEY, THEMES } from "../lib/theme.ts";
 const d = { today: "2026-12-24", goals: [], units: [{ id: "u", code: "SMA2101", name: "Maths For Science", cats: null, assessments: [] }] };
 const cat = { type: "record_assessment", unit: "math for science", label: "CAT 1", score: 20, outOf: 30, date: "2026-12-24" };
 test("CAT score", () => assert.equal(prepare(Action.parse(cat), d).plan.cats, 66.7));
@@ -65,6 +66,28 @@ test("successful mutations notify active data refresh subscribers", () => {
   unsubscribe();
   notifyDataChanged(target);
   assert.equal(refreshes, 1);
+});
+test("minimalist theme selection persists and applies without browser globals", () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const root = { dataset: {} };
+  const minimalistOption = THEMES.find(([value]) => value === "minimalist");
+
+  assert.deepEqual(minimalistOption, ["minimalist", "Minimalist (Nothing OS)"]);
+  assert.equal(isTheme("minimalist"), true);
+  saveTheme(storage, "minimalist");
+  applyTheme(root, readSavedTheme(storage));
+  assert.equal(values.get(THEME_STORAGE_KEY), "minimalist");
+  assert.equal(root.dataset.theme, "minimalist");
+});
+test("theme preferences fall back to the legacy key or safe default", () => {
+  const values = new Map([["viwoni-theme", "nordic-frost"]]);
+  const storage = { getItem: key => values.get(key) ?? null };
+  assert.equal(readSavedTheme(storage), "nordic-frost");
+  assert.equal(readSavedTheme({ getItem: () => "not-a-theme" }), "glass-dark");
 });
 test("Monday plan", () => assert.equal(prepare(Action.parse({ type: "create_reminder_and_study_plan", title: "CAT", date: "2026-12-28", reminders: [{ title: "CAT tomorrow", date: "2026-12-27" }], blocks: [{ title: "Revise", date: "2026-12-26", time: "09:00" }] }), d).plan.tasks.length, 3));
 test("HELB over-allocation", () => assert.throws(() => prepare(Action.parse({ type: "budget_and_save_income", from: "HELB", amount: 100, date: "2026-12-24", allocations: [{ category: "Food", amount: 90 }], savings: { goal: "Buffer", amount: 20 } }), d), /more than/));

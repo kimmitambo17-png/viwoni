@@ -39,9 +39,12 @@ export default function ActionCard({ preview, onClose, onCommitted }: { preview:
 
   return (
     <div className="card mt-2 max-h-60 overflow-auto text-sm">
-      <b>{state === "saved" ? "Saved" : state === "undone" ? "Undone" : "Check before saving"}</b>
+      <b className="action-card-status" data-state={state}>
+        <span className="glyph-strip" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</span>
+        {state === "saved" ? "Saved" : state === "undone" ? "Undone" : state === "busy" ? "Committing" : "Check before saving"}
+      </b>
       {lines.map((l, i) => <p key={i}>{l}</p>)}
-      {error && <p className="text-red-400" role="alert">{error}</p>}
+      {error && <p className="text-red-400 guard-message" role="alert">{error}</p>}
       <div className="mt-2 flex gap-2">
         {(state === "ready" || state === "busy") && <>
           <button type="button" disabled={state === "busy"} onClick={() => send({ id, action: preview.action, lines }, "saved")}>Confirm &amp; Save</button>

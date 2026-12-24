@@ -1,0 +1,375 @@
+html,
+body {
+  min-height: 100%;
+}
+
+html[data-theme="minimalist"] {
+  color-scheme: dark;
+  --minimal-bg: #090a0b;
+  --minimal-surface: #111315;
+  --minimal-surface-raised: #171a1d;
+  --minimal-text: #f2f4f5;
+  --minimal-muted: #9aa2a9;
+  --minimal-line: #343a40;
+  --minimal-red: #ff4545;
+  --minimal-dot: rgb(235 241 245 / 8%);
+  background: var(--minimal-bg);
+  color: var(--minimal-text);
+  font-family: "Avenir Next", "Segoe UI", Arial, sans-serif;
+}
+
+html[data-theme="minimalist"] body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--minimal-bg);
+  color: var(--minimal-text);
+  font-family: "Avenir Next", "Segoe UI", Arial, sans-serif;
+}
+
+html[data-theme="minimalist"] *,
+html[data-theme="minimalist"] *::before,
+html[data-theme="minimalist"] *::after {
+  box-sizing: border-box;
+}
+
+html[data-theme="minimalist"] main {
+  width: min(100% - 2rem, 72rem);
+  margin-inline: auto;
+  padding-block: 1rem 5rem;
+}
+
+html[data-theme="minimalist"] h1,
+html[data-theme="minimalist"] h2,
+html[data-theme="minimalist"] p {
+  margin-top: 0;
+}
+
+html[data-theme="minimalist"] h1,
+html[data-theme="minimalist"] h2 {
+  letter-spacing: -0.035em;
+}
+
+html[data-theme="minimalist"] p {
+  color: var(--minimal-muted);
+  line-height: 1.55;
+}
+
+html[data-theme="minimalist"] nav,
+html[data-theme="minimalist"] .card,
+html[data-theme="minimalist"] .copilot-popover,
+html[data-theme="minimalist"] .copilot-content,
+html[data-theme="minimalist"] .theme-switcher,
+html[data-theme="minimalist"] .copilot-answer {
+  border: 1px solid var(--minimal-line);
+  border-radius: 0.6rem;
+  background-color: var(--minimal-surface);
+  background-image: radial-gradient(var(--minimal-dot) 0.65px, transparent 0.8px);
+  background-size: 12px 12px;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html[data-theme="minimalist"] nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem;
+}
+
+html[data-theme="minimalist"] nav > b {
+  margin-right: auto;
+  padding-inline: 0.4rem;
+}
+
+html[data-theme="minimalist"] .card,
+html[data-theme="minimalist"] .dashboard-card {
+  max-width: 46rem;
+  margin: 1rem auto;
+  padding: clamp(1rem, 4vw, 1.7rem);
+}
+
+html[data-theme="minimalist"] .auth-card {
+  display: grid;
+  gap: 0.75rem;
+  width: min(100% - 2rem, 25rem);
+  margin: clamp(2rem, 10vh, 6rem) auto 1rem;
+}
+
+html[data-theme="minimalist"] .dashboard-card {
+  position: relative;
+}
+
+html[data-theme="minimalist"] .eyebrow {
+  color: var(--minimal-muted);
+  font: 600 0.72rem/1.3 "SFMono-Regular", Consolas, monospace;
+  letter-spacing: 0.13em;
+}
+
+html[data-theme="minimalist"] .theme-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  color: var(--minimal-muted);
+  font-size: 0.8rem;
+}
+
+html[data-theme="minimalist"] .theme-switcher select,
+html[data-theme="minimalist"] input,
+html[data-theme="minimalist"] button {
+  min-height: 2.4rem;
+  border: 1px solid var(--minimal-line);
+  border-radius: 999px;
+  background: #0c0e10;
+  color: var(--minimal-text);
+  font: inherit;
+}
+
+html[data-theme="minimalist"] .theme-switcher select {
+  max-width: min(15rem, 48vw);
+  padding: 0.3rem 0.55rem;
+}
+
+html[data-theme="minimalist"] input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.35rem;
+}
+
+html[data-theme="minimalist"] button,
+html[data-theme="minimalist"] .nav-pill,
+html[data-theme="minimalist"] .liquid-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--minimal-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--minimal-text);
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+html[data-theme="minimalist"] button:hover,
+html[data-theme="minimalist"] .nav-pill:hover {
+  border-color: var(--minimal-text);
+  background: var(--minimal-surface-raised);
+}
+
+html[data-theme="minimalist"] button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+html[data-theme="minimalist"] :focus-visible {
+  outline: 2px solid var(--minimal-text);
+  outline-offset: 3px;
+}
+
+html[data-theme="minimalist"] .theme-switcher-label-compact {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+html[data-theme="minimalist"] .theme-storage-message,
+html[data-theme="minimalist"] [role="alert"],
+html[data-theme="minimalist"] .copilot-answer[data-state="error"] {
+  color: var(--minimal-red);
+}
+
+html[data-theme="minimalist"] .copilot-dock {
+  position: fixed;
+  z-index: 20;
+  right: 1rem;
+  bottom: 1rem;
+}
+
+html[data-theme="minimalist"] .copilot-launcher {
+  min-height: 2.8rem;
+  padding-inline: 1rem;
+  background: var(--minimal-surface);
+}
+
+html[data-theme="minimalist"] .copilot-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.75rem);
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: min(80vh, 48rem);
+  overflow: auto;
+  padding: 1rem;
+  border-radius: 0.7rem;
+}
+
+html[data-theme="minimalist"] .copilot-popover[hidden] {
+  display: none;
+}
+
+html[data-theme="minimalist"] .copilot-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--minimal-line);
+  background-image: radial-gradient(var(--minimal-dot) 0.65px, transparent 0.8px);
+  background-size: 12px 12px;
+}
+
+html[data-theme="minimalist"] .copilot-header h2,
+html[data-theme="minimalist"] .copilot-header p {
+  margin-bottom: 0.2rem;
+}
+
+html[data-theme="minimalist"] .copilot-content {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+}
+
+html[data-theme="minimalist"] .copilot-privacy {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+html[data-theme="minimalist"] .copilot-privacy strong {
+  color: var(--minimal-text);
+}
+
+html[data-theme="minimalist"] .copilot-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.7rem;
+  color: var(--minimal-text);
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="minimalist"] .copilot-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+html[data-theme="minimalist"] .action-card-status,
+html[data-theme="minimalist"] .copilot-header h2,
+html[data-theme="minimalist"] .copilot-answer,
+html[data-theme="minimalist"] .theme-switcher select,
+html[data-theme="minimalist"] time,
+html[data-theme="minimalist"] output,
+html[data-theme="minimalist"] .score,
+html[data-theme="minimalist"] .percentage,
+html[data-theme="minimalist"] .date,
+html[data-theme="minimalist"] .cat-ratio,
+html[data-theme="minimalist"] .status-badge,
+html[data-theme="minimalist"] [data-numeric] {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="minimalist"] .action-card-status,
+html[data-theme="minimalist"] .eyebrow,
+html[data-theme="minimalist"] time,
+html[data-theme="minimalist"] output,
+html[data-theme="minimalist"] .score,
+html[data-theme="minimalist"] .percentage,
+html[data-theme="minimalist"] .date,
+html[data-theme="minimalist"] .cat-ratio,
+html[data-theme="minimalist"] .status-badge,
+html[data-theme="minimalist"] [data-numeric] {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+html[data-theme="minimalist"] .action-card-status {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+  color: var(--minimal-text);
+}
+
+html[data-theme="minimalist"] .action-card-status[data-state="busy"] .glyph-strip,
+html[data-theme="minimalist"] .copilot-answer[data-state="thinking"] .glyph-strip {
+  animation: glyph-pulse 900ms steps(2, end) infinite;
+}
+
+html[data-theme="minimalist"] .glyph-strip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  padding-top: 0.3em;
+}
+
+html[data-theme="minimalist"] .glyph-strip i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--minimal-muted);
+}
+
+html[data-theme="minimalist"] .action-card-status[data-state="ready"] .glyph-strip i,
+html[data-theme="minimalist"] .copilot-answer[data-state="pending"] .glyph-strip i,
+html[data-theme="minimalist"] .action-card-status[data-state="saved"] .glyph-strip i {
+  background: var(--minimal-text);
+}
+
+html[data-theme="minimalist"] .action-card-status[data-state="busy"] .glyph-strip i,
+html[data-theme="minimalist"] .copilot-answer[data-state="thinking"] .glyph-strip i {
+  background: var(--minimal-text);
+}
+
+html[data-theme="minimalist"] .action-card-status[data-state="undone"] .glyph-strip i,
+html[data-theme="minimalist"] .action-card-status[aria-invalid="true"] .glyph-strip i {
+  background: var(--minimal-red);
+}
+
+html[data-theme="minimalist"] .text-red-400,
+html[data-theme="minimalist"] .guard-message {
+  color: var(--minimal-red);
+}
+
+html[data-theme="minimalist"] .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes glyph-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="minimalist"] *,
+  html[data-theme="minimalist"] *::before,
+  html[data-theme="minimalist"] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

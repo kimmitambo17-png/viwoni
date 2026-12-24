@@ -40,13 +40,13 @@ export default function Gate({ children }: { children: ReactNode }) {
 
   if (signedIn === undefined) return <p className="p-6">Loading…</p>;
   if (!signedIn) return (
-    <form onSubmit={submit} className="card glass-enter mx-auto mt-20 flex max-w-sm flex-col gap-3">
+    <form onSubmit={submit} className="card auth-card glass-enter mx-auto mt-20 flex max-w-sm flex-col gap-3">
       <h1 className="text-2xl font-bold">Viwoni</h1>
       <ThemeSwitcher />
       <input name="email" type="email" placeholder="Email" required />
       <input name="password" type="password" placeholder="Password" minLength={8} required />
       <button value="in">Sign in</button><button value="up">Create account</button>
-      <p>{message}</p>
+      {message && <p className="guard-message" role="alert">{message}</p>}
     </form>
   );
   return (
