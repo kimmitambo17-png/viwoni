@@ -28,13 +28,14 @@ export type Unit = {
 };
 
 export function average(u: Unit): number | null {
-  const vals = [u.scores.cat, u.scores.exam].filter((v): v is number => typeof v === "number");
+  const scores = u.scores ?? {};
+  const vals = [scores.cat, scores.exam].filter((v): v is number => typeof v === "number");
   if (!vals.length) return null;
   return vals.reduce((a, b) => a + b, 0) / vals.length;
 }
 
 export function needed(u: Unit): string {
-  const cat = u.scores.cat;
+  const cat = u.scores?.cat;
   if (typeof cat !== "number") return "-";
   const req = u.target * 2 - cat;
   if (req <= 0) return "Done";

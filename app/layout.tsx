@@ -1,4 +1,5 @@
 import "./globals.css";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import Gate from "@/components/Gate";
 import LiquidGlassEffects from "@/components/LiquidGlassEffects";
@@ -18,7 +19,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-theme="glass-dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+    <Script id="viwoni-theme-init" strategy="beforeInteractive">
+      {themeInitScript}
+    </Script>
       </head>
       <body><LiquidGlassEffects /><Gate>{children}</Gate></body>
     </html>
