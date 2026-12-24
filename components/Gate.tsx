@@ -9,12 +9,22 @@ export default function Gate({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState<boolean>();
   const [message, setMessage] = useState("");
   useEffect(() => {
+    if (!db) {
+      setSignedIn(false);
+      return;
+    }
+
     const { data } = db.auth.onAuthStateChange((_, s) => setSignedIn(!!s));
     return () => data.subscription.unsubscribe();
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!db) {
+      setMessage("Supabase is not configured yet.");
+      return;
+    }
+
     const f = new FormData(e.currentTarget);
     const creds = { email: String(f.get("email")), password: String(f.get("password")) };
     const up = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "up";
