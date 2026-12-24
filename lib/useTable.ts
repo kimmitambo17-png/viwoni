@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { getDb } from "@/lib/db";
+import { subscribeToDataChanges } from "@/lib/data-refresh";
 export function useTable<T>(table: string, order: string) {
   const [rows, setRows] = useState<T[]>([]);
   const [error, setError] = useState("");
@@ -13,7 +14,10 @@ export function useTable<T>(table: string, order: string) {
       setError(e instanceof Error ? e.message : "Could not load your records.");
     }
   }, [table, order]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return subscribeToDataChanges(() => { void load(); });
+  }, [load]);
   async function run(q: PromiseLike<{ error: { message: string } | null }>) {
     const r = await q; setError(r.error?.message ?? ""); await load();
   }

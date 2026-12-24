@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import { getDb } from "@/lib/db";
+import { notifyDataChanged } from "@/lib/data-refresh";
 import type { Action } from "@/lib/actions";
 
 export type Preview = { action: Action; lines: string[] };
 
-export default function ActionCard({ preview, onClose }: { preview: Preview; onClose: () => void }) {
+export default function ActionCard({ preview, onClose, onCommitted }: { preview: Preview; onClose: () => void; onCommitted?: (preview: Preview) => void }) {
   const [id] = useState(() => crypto.randomUUID());
   const [lines, setLines] = useState(preview.lines);
   const [state, setState] = useState<"ready" | "busy" | "saved" | "undone">("ready");
@@ -26,7 +27,10 @@ export default function ActionCard({ preview, onClose }: { preview: Preview; onC
       setError(j.error ?? "");
       if (j.lines) setLines(j.lines);
       setState(r.ok ? next : before);
-      if (r.ok) window.dispatchEvent(new Event("viwoni:changed"));
+      if (r.ok) {
+        notifyDataChanged();
+        if (next === "saved") onCommitted?.(preview);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "No reply. Check your records before trying again.");
       setState(before);

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Action, CommitBody, prepare } from "../lib/actions.ts";
+import { Action, CommitBody, CommitResult, prepare } from "../lib/actions.ts";
+import { appendConversation, ConversationHistorySchema, MAX_HISTORY_MESSAGES, promptInputReducer, toGeminiContents } from "../lib/conversation.ts";
+import { notifyDataChanged, subscribeToDataChanges } from "../lib/data-refresh.ts";
 const d = { today: "2026-12-24", goals: [], units: [{ id: "u", code: "SMA2101", name: "Maths For Science", cats: null, assessments: [] }] };
 const cat = { type: "record_assessment", unit: "math for science", label: "CAT 1", score: 20, outOf: 30, date: "2026-12-24" };
 test("CAT score", () => assert.equal(prepare(Action.parse(cat), d).plan.cats, 66.7));
@@ -15,6 +17,54 @@ test("proposal can be submitted with the exact commit preview", () => {
     lines: preview.lines,
   });
   assert.deepEqual(prepare(commit.action, d), preview);
+});
+test("add-unit proposal produces the UI unit columns and a committed record shape", () => {
+  const action = Action.parse({ type: "create_unit", year: 2026, semester: 2, code: "CSC 210", name: "Algorithms" });
+  const preview = prepare(action, d);
+  assert.deepEqual(preview.plan, {
+    year: 2026, semester: 2, code: "CSC 210", name: "Algorithms",
+    notes: "", target: null, assignments: null, cats: null, exam: null,
+  });
+  const commit = CommitBody.parse({
+    id: "00000000-0000-4000-8000-000000000001",
+    action,
+    lines: preview.lines,
+  });
+  assert.equal(commit.action.type, "create_unit");
+  assert.equal(CommitResult.parse({
+    id: "00000000-0000-4000-8000-000000000001",
+    type: "create_unit",
+    records: [{ id: "unit-id", user_id: "user-id", ...preview.plan }],
+  }).records.length, 1);
+});
+test("conversation history keeps only the last bounded messages", () => {
+  let history = [];
+  for (let i = 0; i < MAX_HISTORY_MESSAGES + 2; i++) history = appendConversation(history, i % 2 ? "model" : "user", `turn ${i}`);
+  assert.equal(history.length, MAX_HISTORY_MESSAGES);
+  assert.equal(history[0].text, "turn 2");
+  assert.equal(ConversationHistorySchema.safeParse(history).success, true);
+  assert.equal(ConversationHistorySchema.safeParse([...history, { role: "user", text: "too many" }]).success, false);
+  assert.deepEqual(toGeminiContents(history, "current question").at(-1), {
+    role: "user",
+    parts: [{ text: "current question" }],
+  });
+});
+test("prompt input clears while submitting, remains clear on success, and restores on failure", () => {
+  const initial = { value: "add a unit", submitting: false };
+  const submitting = promptInputReducer(initial, { type: "begin" });
+  assert.deepEqual(submitting, { value: "", submitting: true });
+  assert.deepEqual(promptInputReducer(submitting, { type: "settle", succeeded: true, draft: initial.value }), { value: "", submitting: false });
+  assert.deepEqual(promptInputReducer(submitting, { type: "settle", succeeded: false, draft: initial.value }), { value: "add a unit", submitting: false });
+});
+test("successful mutations notify active data refresh subscribers", () => {
+  const target = new EventTarget();
+  let refreshes = 0;
+  const unsubscribe = subscribeToDataChanges(() => refreshes++, target);
+  notifyDataChanged(target);
+  assert.equal(refreshes, 1);
+  unsubscribe();
+  notifyDataChanged(target);
+  assert.equal(refreshes, 1);
 });
 test("Monday plan", () => assert.equal(prepare(Action.parse({ type: "create_reminder_and_study_plan", title: "CAT", date: "2026-12-28", reminders: [{ title: "CAT tomorrow", date: "2026-12-27" }], blocks: [{ title: "Revise", date: "2026-12-26", time: "09:00" }] }), d).plan.tasks.length, 3));
 test("HELB over-allocation", () => assert.throws(() => prepare(Action.parse({ type: "budget_and_save_income", from: "HELB", amount: 100, date: "2026-12-24", allocations: [{ category: "Food", amount: 90 }], savings: { goal: "Buffer", amount: 20 } }), d), /more than/));

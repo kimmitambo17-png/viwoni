@@ -1,10 +1,11 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { useUnits } from "@/components/useUnits";
 import ActionCard, { type Preview } from "@/components/ActionCard";
 import { getDb } from "@/lib/db";
 import { academicContext, careerContext, nudges } from "@/lib/ai";
 import { useTable, type Skill, type TechEvent } from "@/lib/useTable";
+import { appendConversation, promptInputReducer, type ConversationMessage } from "@/lib/conversation";
 
 function Panel() {
   const [preview, setPreview] = useState<Preview>();
@@ -13,12 +14,37 @@ function Panel() {
   const events = useTable<TechEvent>("tech_events", "starts").rows;
   const tasks = useTable<{ title: string; kind: string; date: string }>("tasks", "date").rows;
   const [answer, setAnswer] = useState("");
+  const [prompt, dispatchPrompt] = useReducer(promptInputReducer, { value: "", submitting: false });
+  const inputRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
+  const historyRef = useRef<ConversationMessage[]>([]);
+  const ownerRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const { data } = getDb().auth.onAuthStateChange((_event, session) => {
+        const owner = session?.user.id ?? null;
+        if (owner !== ownerRef.current) {
+          historyRef.current = [];
+          setPreview(undefined);
+        }
+        ownerRef.current = owner;
+      });
+      return () => data.subscription.unsubscribe();
+    } catch (error) {
+      setAnswer(error instanceof Error ? error.message : "Supabase is not configured.");
+    }
+  }, []);
 
   async function ask(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const question = String(new FormData(e.currentTarget).get("q"));
+    if (submittingRef.current || !prompt.value.trim()) return;
+    const question = prompt.value;
+    submittingRef.current = true;
+    dispatchPrompt({ type: "begin" });
     setAnswer("Thinking…");
     setPreview(undefined);
+    let succeeded = false;
     try {
       const db = getDb();
       const { data } = await db.auth.getSession();
@@ -38,6 +64,7 @@ function Panel() {
 
       const payload = JSON.stringify({
         question,
+        history: historyRef.current,
         context: `${academicContext(units)}\n${careerContext(skills, events)}\n${tasks.filter(t => t.kind === "study").map(t => `Study block ${t.title} ${t.date}`).join("\n")}`,
       });
       const post = (accessToken: string) => fetch("/api/copilot", {
@@ -62,10 +89,35 @@ function Panel() {
         const details = j.details === undefined ? "" : `\nDetails: ${JSON.stringify(j.details)}`;
         setAnswer(`${message}${details}`);
       } else {
-        setAnswer(typeof j.answer === "string" ? j.answer : nudges(units, events).join("\n"));
+        const responseText = typeof j.answer === "string" ? j.answer : nudges(units, events).join("\n");
+        setAnswer(responseText);
+        const memoryText = j.preview
+          ? `${responseText}\n${j.preview.lines.join("\n")}`
+          : responseText;
+        historyRef.current = appendConversation(
+          appendConversation(historyRef.current, "user", question),
+          "model",
+          memoryText,
+        );
+        succeeded = true;
       }
     } catch (error) {
       setAnswer(error instanceof Error ? error.message : `Offline.\n${nudges(units, events).join("\n")}`);
+    } finally {
+      dispatchPrompt({ type: "settle", succeeded, draft: question });
+      submittingRef.current = false;
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }
+
+  function rememberCommit(committedPreview: Preview) {
+    const proposal = committedPreview.lines.join("\n");
+    for (let i = historyRef.current.length - 1; i >= 0; i--) {
+      const message = historyRef.current[i];
+      if (message.role === "model" && message.text.includes(proposal)) {
+        historyRef.current[i] = { ...message, text: `${message.text}\nThe proposed change was committed.` };
+        return;
+      }
     }
   }
 
@@ -76,10 +128,10 @@ function Panel() {
         <span>Saved health and money records are not sent to Gemini. Anything you type is, including amounts. Don&apos;t type health issues or account balances.</span>
       </p>
       <p className="copilot-answer" aria-live="polite">{answer || "Ask about your units, CATs or events."}</p>
-      {preview && <ActionCard key={JSON.stringify(preview)} preview={preview} onClose={() => { setPreview(undefined); setAnswer("Cancelled. Nothing was saved."); }} />}
-      <form onSubmit={ask} className="copilot-form">
-        <input aria-label="Ask Viwoni" name="q" placeholder="Ask about units, CATs or events" required />
-        <button>Ask</button>
+      {preview && <ActionCard key={JSON.stringify(preview)} preview={preview} onCommitted={rememberCommit} onClose={() => { setPreview(undefined); setAnswer("Cancelled. Nothing was saved."); }} />}
+      <form onSubmit={ask} className="copilot-form" aria-busy={prompt.submitting}>
+        <input ref={inputRef} aria-label="Ask Viwoni" name="q" placeholder="Ask about units, CATs or events" value={prompt.value} onChange={e => dispatchPrompt({ type: "change", value: e.target.value })} disabled={prompt.submitting} required />
+        <button disabled={prompt.submitting}>{prompt.submitting ? "Sending…" : "Ask"}</button>
       </form>
     </div>
   );
@@ -87,6 +139,7 @@ function Panel() {
 
 export default function Copilot() {
   const [open, setOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
 
   return (
     <aside aria-label="Viwoni Copilot" className="copilot-dock">
@@ -95,18 +148,19 @@ export default function Copilot() {
         aria-expanded={open}
         aria-label={open ? "Close Viwoni Copilot" : "Open Viwoni Copilot"}
         className="copilot-launcher liquid-pill liquid-sheen"
-        onClick={() => setOpen(!open)}
+        onClick={() => { setOpen(!open); setHasOpened(true); }}
         type="button"
       >
         <span aria-hidden="true" className="copilot-orb"><span /></span>
         <span>{open ? "Copilot open" : "Ask Viwoni"}</span>
       </button>
-      {open && (
+      {hasOpened && (
         <section
           aria-labelledby="viwoni-copilot-title"
           className="copilot-popover glass glass-strong liquid-glass liquid-sheen"
           id="viwoni-copilot-panel"
           role="dialog"
+          hidden={!open}
         >
           <header className="copilot-header">
             <div>

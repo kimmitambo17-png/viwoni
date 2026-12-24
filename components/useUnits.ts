@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { getDb, type Unit } from "@/lib/db";
+import { subscribeToDataChanges } from "@/lib/data-refresh";
 
 export function useUnits() {
   const [units, setUnits] = useState<Unit[]>();
@@ -14,7 +15,10 @@ export function useUnits() {
       setError(e instanceof Error ? e.message : "Could not load your units.");
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return subscribeToDataChanges(() => { void load(); });
+  }, [load]);
   async function run(q: PromiseLike<{ error: { message: string } | null }>) {
     const { error } = await q;
     setError(error?.message ?? "");

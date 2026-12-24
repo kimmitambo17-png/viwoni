@@ -28,8 +28,8 @@ export async function session(req: Request) {
   const token = authorization?.match(/^Bearer\s+([^\s]+)$/i)?.[1];
   if (!token) return null;
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
+  const url = process.env[requiredEnvironmentVariables[0]]?.trim();
+  const key = process.env[requiredEnvironmentVariables[1]]?.trim();
   if (!url || !key) {
     throw new ServerConfigurationError(
       `Supabase is not configured. Set ${requiredEnvironmentVariables.join(" and ")}.`,

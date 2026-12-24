@@ -5,6 +5,7 @@ const text = z.string().trim().min(1).max(80);
 const money = z.number().positive().max(10_000_000).multipleOf(0.01);
 
 export const Action = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("create_unit"), year: z.number().int().min(1900).max(2200), semester: z.number().int().min(1).max(3), code: text, name: text }),
   z.strictObject({ type: z.literal("record_assessment"), unit: text, label: text, score: z.number().min(0), outOf: z.number().positive().max(1000), date })
     .refine(a => a.score <= a.outOf, "Score is higher than the total."),
   z.strictObject({ type: z.literal("create_reminder_and_study_plan"), title: text, date, unit: text.nullish(),
@@ -15,6 +16,11 @@ export const Action = z.discriminatedUnion("type", [
     savings: z.strictObject({ goal: text, amount: money }).nullish() }),
 ]);
 export type Action = z.infer<typeof Action>;
+export const CommitResult = z.strictObject({
+  id: z.uuid(),
+  type: z.enum(["create_unit", "record_assessment", "create_reminder_and_study_plan", "budget_and_save_income"]),
+  records: z.array(z.record(z.string(), z.unknown())),
+});
 export const CommitBody = z.union([
   z.strictObject({ id: z.uuid(), undo: z.literal(true) }),
   z.strictObject({ id: z.uuid(), action: Action, lines: z.array(z.string()) }),
@@ -34,6 +40,13 @@ export function findUnit(units: Unit[], q: string): Unit {
 
 // Turns a validated action into what will be written, plus the lines shown for confirmation.
 export function prepare(a: Action, d: Data): { plan: object; lines: string[] } {
+  if (a.type === "create_unit") {
+    if (d.units.some(u => norm(u.code) === norm(a.code))) throw new Error(`Unit code "${a.code}" already exists.`);
+    return {
+      plan: { year: a.year, semester: a.semester, code: a.code.trim(), name: a.name.trim(), notes: "", target: null, assignments: null, cats: null, exam: null },
+      lines: [`units: add ${a.code.trim()} ${a.name.trim()} (${a.year}, semester ${a.semester})`],
+    };
+  }
   if (a.type === "record_assessment") {
     if (a.date > d.today) throw new Error("A score cannot be dated in the future.");
     const u = findUnit(d.units, a.unit);

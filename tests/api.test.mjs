@@ -53,14 +53,14 @@ after(async () => {
   await new Promise(resolve => server.once("exit", resolve));
 });
 
-test("missing Supabase configuration returns an actionable JSON 503", async () => {
+test("invalid Supabase configuration returns an actionable JSON 503", async () => {
   const port = await availablePort();
   const unconfigured = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
     cwd: process.cwd(),
     env: {
       ...process.env,
-      NEXT_PUBLIC_SUPABASE_URL: "",
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
+      NEXT_PUBLIC_SUPABASE_URL: "not-a-valid-supabase-url",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "local-test-publishable-key",
       GEMINI_API_KEY: "",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -87,7 +87,7 @@ test("missing Supabase configuration returns an actionable JSON 503", async () =
     assert.equal(response.status, 503);
     assert.match(response.headers.get("content-type") ?? "", /application\/json/);
     const result = await response.json();
-    assert.match(result.error, /Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+    assert.match(result.error, /NEXT_PUBLIC_SUPABASE_URL must be a valid HTTP\(S\) URL/);
     assert.deepEqual(result.details.requiredEnvironmentVariables, [
       "NEXT_PUBLIC_SUPABASE_URL",
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
