@@ -68,7 +68,7 @@ export default function ThemeSwitcher({ compact = false }: { compact?: boolean }
 
   return (
     <label className={`theme-switcher liquid-pill liquid-sheen flex items-center gap-2 text-sm${compact ? " theme-switcher-compact" : ""}`}>
-      <span className={compact ? "theme-switcher-label-compact" : undefined}>Theme</span>
+      <span className={compact ? "sr-only" : undefined}>Theme</span>
       <select aria-label="Theme" onChange={changeTheme} value={theme}>
         {THEMES.map(([value, label]) => (
           <option key={value} value={value}>{label}</option>

@@ -722,3 +722,240 @@ h2 {
     transform: scaleX(1);
   }
 }
+
+:root[data-theme="minimalist"] {
+  color-scheme: dark;
+  --page-background: #090a0b;
+  --text-color: #f2f4f5;
+  --muted-color: #9aa2a9;
+  --glass-surface: #111315;
+  --glass-surface-strong: #171a1d;
+  --glass-border: #343a40;
+  --glass-specular: transparent;
+  --glass-shadow: transparent;
+  --control-surface: #0c0e10;
+  --accent-color: #f2f4f5;
+  --accent-contrast: #090a0b;
+  --focus-color: #f2f4f5;
+  --progress-track: #343a40;
+  --signal-red: #ed5b5b;
+}
+
+:root[data-theme="minimalist"] body {
+  background: var(--page-background);
+  font-family: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="minimalist"] body::before {
+  display: none;
+}
+
+:root[data-theme="minimalist"] .glass,
+:root[data-theme="minimalist"] .liquid-glass,
+:root[data-theme="minimalist"] .card,
+:root[data-theme="minimalist"] .route-group,
+:root[data-theme="minimalist"] .route-panel,
+:root[data-theme="minimalist"] .copilot-header,
+:root[data-theme="minimalist"] .copilot-privacy,
+:root[data-theme="minimalist"] .theme-switcher {
+  border: 1px solid var(--glass-border);
+  border-radius: 0.65rem;
+  background-color: var(--glass-surface);
+  background-image:
+    radial-gradient(circle, rgba(220, 225, 230, 0.1) 0.7px, transparent 0.9px);
+  background-position: 0 0;
+  background-size: 8px 8px;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+:root[data-theme="minimalist"] .glass-strong {
+  background-color: var(--glass-surface-strong);
+  background-image: none;
+}
+
+:root[data-theme="minimalist"] .glass::before,
+:root[data-theme="minimalist"] .glass::after,
+:root[data-theme="minimalist"] .liquid-sheen::before,
+:root[data-theme="minimalist"] .liquid-sheen::after,
+:root[data-theme="minimalist"] .card::before,
+:root[data-theme="minimalist"] .card::after {
+  display: none;
+}
+
+:root[data-theme="minimalist"] .glass-hover:hover,
+:root[data-theme="minimalist"] .card:hover,
+:root[data-theme="minimalist"] .liquid-pill:hover,
+:root[data-theme="minimalist"] button:hover {
+  box-shadow: none;
+  filter: none;
+  transform: none;
+}
+
+:root[data-theme="minimalist"] .liquid-pill,
+:root[data-theme="minimalist"] button {
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-color);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-theme="minimalist"] button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+:root[data-theme="minimalist"] input,
+:root[data-theme="minimalist"] select,
+:root[data-theme="minimalist"] textarea {
+  border-color: var(--glass-border);
+  border-radius: 0.5rem;
+  background: var(--control-surface);
+}
+
+:root[data-theme="minimalist"] .theme-switcher {
+  border-radius: 9999px;
+  background-color: var(--glass-surface-strong);
+}
+
+:root[data-theme="minimalist"] .copilot-launcher,
+:root[data-theme="minimalist"] .copilot-popover {
+  border: 1px solid var(--glass-border);
+  border-radius: 0.75rem;
+  background: var(--glass-surface-strong);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-theme="minimalist"] .copilot-launcher {
+  border-radius: 9999px;
+}
+
+:root[data-theme="minimalist"] .copilot-popover[hidden] {
+  display: none;
+}
+
+:root[data-theme="minimalist"] .copilot-orb {
+  border: 1px solid var(--glass-border);
+  background:
+    radial-gradient(circle, var(--text-color) 1px, transparent 1.2px) 0 0 / 5px 5px,
+    var(--glass-surface);
+  box-shadow: none;
+  animation: none;
+}
+
+:root[data-theme="minimalist"] .copilot-orb span {
+  width: 0.35rem;
+  height: 0.35rem;
+  background: var(--text-color);
+  box-shadow: none;
+}
+
+:root[data-theme="minimalist"] .copilot-orb::before {
+  display: none;
+}
+
+:root[data-theme="minimalist"] .copilot-privacy {
+  border-color: var(--glass-border);
+  background-color: var(--glass-surface-strong);
+  color: var(--muted-color);
+}
+
+:root[data-theme="minimalist"] .copilot-privacy strong,
+:root[data-theme="minimalist"] .theme-switcher,
+:root[data-theme="minimalist"] .text-muted {
+  color: var(--muted-color);
+}
+
+:root[data-theme="minimalist"] .copilot-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+:root[data-theme="minimalist"] .glyph-strip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding-top: 0.35rem;
+}
+
+:root[data-theme="minimalist"] .glyph-strip i {
+  width: 3px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--muted-color);
+  opacity: 0.55;
+}
+
+:root[data-theme="minimalist"] [data-state="thinking"] .glyph-strip i,
+:root[data-theme="minimalist"] [data-state="pending"] .glyph-strip i,
+:root[data-theme="minimalist"] [data-state="busy"] .glyph-strip i,
+:root[data-theme="minimalist"] .action-card-status[data-state="ready"] .glyph-strip i {
+  animation: glyph-pulse 900ms ease-in-out infinite alternate;
+}
+
+:root[data-theme="minimalist"] .glyph-strip i:nth-child(2n) {
+  animation-delay: 120ms;
+}
+
+:root[data-theme="minimalist"] .glyph-strip i:nth-child(3n) {
+  animation-delay: 240ms;
+}
+
+:root[data-theme="minimalist"] [data-state="error"] .glyph-strip i,
+:root[data-theme="minimalist"] .guard-message,
+:root[data-theme="minimalist"] [role="alert"],
+:root[data-theme="minimalist"] .text-red-400 {
+  color: var(--signal-red);
+}
+
+:root[data-theme="minimalist"] [data-state="error"] .glyph-strip i {
+  background: var(--signal-red);
+  animation: none;
+  opacity: 1;
+}
+
+:root[data-theme="minimalist"] .action-card-status,
+:root[data-theme="minimalist"] .status-badge,
+:root[data-theme="minimalist"] time,
+:root[data-theme="minimalist"] [data-numeric] {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="minimalist"] .action-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+:root[data-theme="minimalist"] .glass-progress-track {
+  background: var(--progress-track);
+}
+
+:root[data-theme="minimalist"] .glass-progress-fill {
+  background: var(--text-color);
+}
+
+@keyframes glyph-pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="minimalist"] .glyph-strip i {
+    animation: none !important;
+  }
+}
