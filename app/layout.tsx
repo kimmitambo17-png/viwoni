@@ -1,0 +1,24 @@
+import "./globals.css";
+import type { ReactNode } from "react";
+import Gate from "@/components/Gate";
+import LiquidGlassEffects from "@/components/LiquidGlassEffects";
+
+export const metadata = { title: "Viwoni" };
+
+const themeInitScript = `try {
+  var theme = localStorage.getItem("viwoni-theme");
+  if (["glass-dark", "glass-light", "neon-cyber", "gta-vi", "nordic-frost", "emerald-terminal"].includes(theme)) {
+    document.documentElement.dataset.theme = theme;
+  }
+} catch {}`;
+
+export default function Layout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" data-theme="glass-dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body><LiquidGlassEffects /><Gate>{children}</Gate></body>
+    </html>
+  );
+}
