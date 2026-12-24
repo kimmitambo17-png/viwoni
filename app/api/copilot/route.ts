@@ -54,6 +54,30 @@ export async function POST(req: Request) {
   const token = req.headers.get("authorization")?.match(/^Bearer\s+([^\s]+)$/i)?.[1];
   if (!token) return Response.json({ error: "Sign in again." }, { status: 401 });
 
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  let validSupabaseUrl = false;
+  try {
+    const parsed = new URL(supabaseUrl);
+    validSupabaseUrl = parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    validSupabaseUrl = false;
+  }
+  if (!validSupabaseUrl || !supabaseKey) {
+    return Response.json(
+      {
+        error: "NEXT_PUBLIC_SUPABASE_URL must be a valid HTTP(S) URL.",
+        details: {
+          requiredEnvironmentVariables: [
+            "NEXT_PUBLIC_SUPABASE_URL",
+            "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+          ],
+        },
+      },
+      { status: 503 },
+    );
+  }
+
   const auth = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
