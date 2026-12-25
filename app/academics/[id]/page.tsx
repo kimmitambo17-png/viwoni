@@ -3,6 +3,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Handoff from "@/components/Handoff";
 import UnitAssessmentEditor, { type AssessmentDraft } from "@/components/UnitAssessmentEditor";
+import UnitQuickStudy from "@/components/UnitQuickStudy";
 import { useUnits } from "@/components/useUnits";
 import { db, earnedScore, remainingWeight } from "@/lib/db";
 
@@ -164,6 +165,7 @@ export default function UnitPage() {
         {files.map(f => <button key={f} className="mr-2 mb-2" onClick={() => open(f)}>{f}</button>)}
         <input type="file" accept="application/pdf,image/*" onChange={e => upload(e.target.files?.[0])} />
       </section>
+      <UnitQuickStudy unit={unit} />
       <section className="route-panel liquid-glass liquid-sheen">
         <h2 className="!mt-0">Study elsewhere</h2>
         <Handoff scope="academics" refKey={unit.id} title={`${unit.code} ${unit.name}`} task="Help me prepare for my next CAT or exam. Quiz me on weak topics. I will attach past papers myself."

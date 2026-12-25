@@ -8,6 +8,13 @@ import { useTable, type Skill, type TechEvent } from "@/lib/useTable";
 import { appendConversation, promptInputReducer, type ConversationMessage } from "@/lib/conversation";
 import { AGENT_STORAGE_KEY, AI_AGENTS, isAgentId, type AgentId } from "@/lib/agents";
 import AgentSwitcher from "@/components/AgentSwitcher";
+import {
+  isQuickStudyRequest,
+  QUICK_STUDY_REQUEST_EVENT,
+  QUICK_STUDY_RESPONSE_EVENT,
+  type QuickStudyRequest,
+  type QuickStudyResponse,
+} from "@/lib/quick-study";
 
 type ProviderBadge = { provider: AgentId; fallbackFrom?: AgentId };
 type ChatMessage = { role: "user" | "assistant"; text: string; provider?: ProviderBadge };
@@ -20,6 +27,7 @@ function Panel({
   includeFinances,
   onIncludeFinancesChange,
   financeStorageMessage,
+  quickStudyRequest,
 }: {
   preferredProvider: AgentId;
   setPreferredProvider: (provider: AgentId) => void;
@@ -27,6 +35,7 @@ function Panel({
   includeFinances: boolean;
   onIncludeFinancesChange: (include: boolean) => void;
   financeStorageMessage: string;
+  quickStudyRequest?: QuickStudyRequest;
 }) {
   const [preview, setPreview] = useState<Preview>();
   const { units = [] } = useUnits();
@@ -42,6 +51,8 @@ function Panel({
   const submittingRef = useRef(false);
   const historyRef = useRef<ConversationMessage[]>([]);
   const ownerRef = useRef<string | null>(null);
+  const activeQuickStudyId = useRef<string | null>(null);
+  const [quickStudyContext, setQuickStudyContext] = useState("");
 
   useEffect(() => {
     const { data } = db.auth.onAuthStateChange((_event, session) => {
@@ -60,10 +71,21 @@ function Panel({
     messageEndRef.current?.scrollIntoView({ block: "end" });
   }, [messages, answerState, preview]);
 
+  useEffect(() => {
+    if (!quickStudyRequest) return;
+    activeQuickStudyId.current = quickStudyRequest.id;
+    setQuickStudyContext(quickStudyRequest.context);
+    dispatchPrompt({ type: "change", value: quickStudyRequest.prompt });
+    setAnswer("");
+    setAnswerState("idle");
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [quickStudyRequest]);
+
   async function ask(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (submittingRef.current || !prompt.value.trim()) return;
     const question = prompt.value;
+    const quickStudyIdAtStart = activeQuickStudyId.current;
     submittingRef.current = true;
     dispatchPrompt({ type: "begin" });
     setAnswer("Thinking…");
@@ -93,7 +115,7 @@ function Panel({
         history: historyRef.current,
         preferredProvider,
         includeFinances,
-        context: `${academicContext(units)}\n${careerContext(skills, events)}\n${tasks.filter(t => t.kind === "study").map(t => `Study block ${t.title} ${t.date}`).join("\n")}`,
+        context: `${quickStudyContext ? `Active quick study context:\n${quickStudyContext}\n` : ""}${academicContext(units)}\n${careerContext(skills, events)}\n${tasks.filter(t => t.kind === "study").map(t => `Study block ${t.title} ${t.date}`).join("\n")}`,
       });
       const post = (accessToken: string) => fetch("/api/copilot", {
         method: "POST",
@@ -136,6 +158,13 @@ function Panel({
           }
           : undefined;
         const responseText = typeof j.answer === "string" ? j.answer : nudges(units, events).join("\n");
+        if (quickStudyIdAtStart && activeQuickStudyId.current === quickStudyIdAtStart && !j.preview) {
+          window.dispatchEvent(new CustomEvent<QuickStudyResponse>(QUICK_STUDY_RESPONSE_EVENT, {
+            detail: { id: quickStudyIdAtStart, prompt: question, response: responseText },
+          }));
+          activeQuickStudyId.current = null;
+          setQuickStudyContext("");
+        }
         setAnswer(responseText);
         setAnswerState(j.preview ? "pending" : "idle");
         const userMessage: ChatMessage = { role: "user", text: question };
@@ -244,6 +273,7 @@ export default function Copilot() {
   const [agentStorageMessage, setAgentStorageMessage] = useState("");
   const [includeFinances, setIncludeFinances] = useState(false);
   const [financeStorageMessage, setFinanceStorageMessage] = useState("");
+  const [quickStudyRequest, setQuickStudyRequest] = useState<QuickStudyRequest>();
 
   useEffect(() => {
     try {
@@ -268,6 +298,17 @@ export default function Copilot() {
     }
     window.addEventListener("storage", syncAgent);
     return () => window.removeEventListener("storage", syncAgent);
+  }, []);
+
+  useEffect(() => {
+    const onQuickStudyRequest = (event: Event) => {
+      if (!(event instanceof CustomEvent) || !isQuickStudyRequest(event.detail)) return;
+      setQuickStudyRequest(event.detail);
+      setOpen(true);
+      setHasOpened(true);
+    };
+    window.addEventListener(QUICK_STUDY_REQUEST_EVENT, onQuickStudyRequest);
+    return () => window.removeEventListener(QUICK_STUDY_REQUEST_EVENT, onQuickStudyRequest);
   }, []);
 
   useEffect(() => {
@@ -375,6 +416,7 @@ export default function Copilot() {
             includeFinances={includeFinances}
             onIncludeFinancesChange={changeFinancePreference}
             financeStorageMessage={financeStorageMessage}
+            quickStudyRequest={quickStudyRequest}
           />
         </section>
       )}

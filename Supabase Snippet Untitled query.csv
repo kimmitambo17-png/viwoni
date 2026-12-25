@@ -1,0 +1,3 @@
+id,user_id,year,semester,code,name,notes,target,assignments,cats,exam
+c85e40ef-3c22-4fbc-b9fc-6acb455721c1,b3d0fdd9-b66e-4796-87eb-2a76987f6daa,1,1,SMA2101,Maths For science,,null,null,null,null
+323d89f4-5f67-4124-8ade-f22ca325b951,b3d0fdd9-b66e-4796-87eb-2a76987f6daa,1,1,ICS 2001,Computer Systems,,null,null,60,null
