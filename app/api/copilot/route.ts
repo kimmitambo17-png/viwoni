@@ -2,6 +2,7 @@ import { Action, prepare } from "../../../lib/actions";
 import { today } from "../../../lib/ai";
 import { parsePreferredProvider } from "../../../lib/agents";
 import { completeWithFailover, hasConfiguredProvider, ProviderRoutingError } from "../../../lib/ai-providers";
+import { buildCopilotPrompt } from "../../../lib/copilot-context";
 import { configurationResponse, loadData, session } from "../../../lib/server";
 import { ConversationHistorySchema } from "../../../lib/conversation";
 
@@ -40,8 +41,25 @@ export async function POST(req: Request) {
     return Response.json({ error: quota.error ? "Usage check failed." : "Daily free limit reached." }, { status: 429 });
   }
 
-  const now = new Date().toLocaleDateString("en-GB", { weekday: "long", timeZone: "Africa/Nairobi" });
-  const prompt = `Today: ${now} ${today()}\nRecords:\n${body.context.slice(0, 6000)}\n\nQuestion: ${body.question.slice(0, 1000)}`;
+  const todayDate = today();
+  const { data: todayTasks, error: todayTasksError } = await auth
+    .from("tasks")
+    .select("title, kind, date, time")
+    .eq("done", "no")
+    .lte("date", todayDate)
+    .order("date")
+    .order("time");
+  if (todayTasksError) {
+    return Response.json({ error: "Could not load today's events and captures." }, { status: 500 });
+  }
+
+  const weekday = new Date().toLocaleDateString("en-GB", { weekday: "long", timeZone: "Africa/Nairobi" });
+  const prompt = buildCopilotPrompt({
+    today: `${weekday} ${todayDate}`,
+    context: body.context,
+    question: body.question,
+    todayTasks: todayTasks ?? [],
+  });
 
   let completion: Awaited<ReturnType<typeof completeWithFailover>>;
   try {
