@@ -10,11 +10,13 @@ export function buildCopilotPrompt({
   context,
   question,
   todayTasks,
+  financeSummary,
 }: {
   today: string;
   context: string;
   question: string;
   todayTasks: readonly TodayCardTask[];
+  financeSummary?: string;
 }) {
   const schedule = todayTasks.length
     ? todayTasks.map(task => {
@@ -23,5 +25,6 @@ export function buildCopilotPrompt({
     }).join("\n")
     : "No open items.";
 
-  return `Today: ${today}\nRecords:\n${context.slice(0, 6000)}\n\nToday card events and quick captures:\n${schedule}\n\nQuestion: ${question.slice(0, 1000)}`;
+  const finances = financeSummary ? `\n\n${financeSummary}` : "";
+  return `Today: ${today}\nRecords:\n${context.slice(0, 6000)}\n\nToday card events and quick captures:\n${schedule}${finances}\n\nQuestion: ${question.slice(0, 1000)}`;
 }

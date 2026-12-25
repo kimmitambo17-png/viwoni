@@ -20,9 +20,21 @@ export async function POST(req: Request) {
       const { error } = await db.rpc("copilot_undo", { p_id: b.id });
       return error ? fail(error.message, 409) : Response.json({ ok: true });
     }
-    const { plan, lines } = prepare(b.action, await loadData(db));
+    const usesFinanceRecords = b.action.type === "budget_and_save_income" ||
+      b.action.type === "record_expense" ||
+      b.action.type === "record_income" ||
+      b.action.type === "set_monthly_budget" ||
+      b.action.type === "set_savings_target";
+    const { plan, lines } = prepare(b.action, await loadData(db, usesFinanceRecords));
     if (lines.join("\n") !== b.lines.join("\n")) return fail("Your records changed. Check the new preview.", 409, { lines });
-    const { data, error } = await db.rpc("copilot_commit", { p_id: b.id, p_type: b.action.type, p: plan });
+    const useFinanceCommit = b.action.type === "record_expense" ||
+      b.action.type === "record_income" ||
+      b.action.type === "set_monthly_budget" ||
+      b.action.type === "set_savings_target";
+    const { data, error } = await db.rpc(
+      useFinanceCommit ? "copilot_commit_finance" : "copilot_commit",
+      { p_id: b.id, p_type: b.action.type, p: plan },
+    );
     if (error) return fail(error.message, 409);
     const committed = CommitResult.safeParse(data);
     if (!committed.success) {

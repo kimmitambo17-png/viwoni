@@ -8,18 +8,25 @@ import { useTable, type Skill, type TechEvent } from "@/lib/useTable";
 import { appendConversation, promptInputReducer, type ConversationMessage } from "@/lib/conversation";
 import { AGENT_STORAGE_KEY, AI_AGENTS, isAgentId, type AgentId } from "@/lib/agents";
 import AgentSwitcher from "@/components/AgentSwitcher";
-import ThemeSwitcher from "@/components/ThemeSwitcher";
 
 type ProviderBadge = { provider: AgentId; fallbackFrom?: AgentId };
+type ChatMessage = { role: "user" | "assistant"; text: string; provider?: ProviderBadge };
+const FINANCE_PREFERENCE_KEY = "viwoni_include_finances";
 
 function Panel({
   preferredProvider,
   setPreferredProvider,
   agentStorageMessage,
+  includeFinances,
+  onIncludeFinancesChange,
+  financeStorageMessage,
 }: {
   preferredProvider: AgentId;
   setPreferredProvider: (provider: AgentId) => void;
   agentStorageMessage: string;
+  includeFinances: boolean;
+  onIncludeFinancesChange: (include: boolean) => void;
+  financeStorageMessage: string;
 }) {
   const [preview, setPreview] = useState<Preview>();
   const { units = [] } = useUnits();
@@ -28,9 +35,10 @@ function Panel({
   const tasks = useTable<{ title: string; kind: string; date: string }>("tasks", "date").rows;
   const [answer, setAnswer] = useState("");
   const [answerState, setAnswerState] = useState<"idle" | "thinking" | "pending" | "error">("idle");
-  const [providerBadge, setProviderBadge] = useState<ProviderBadge>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [prompt, dispatchPrompt] = useReducer(promptInputReducer, { value: "", submitting: false });
   const inputRef = useRef<HTMLInputElement>(null);
+  const messageEndRef = useRef<HTMLDivElement>(null);
   const submittingRef = useRef(false);
   const historyRef = useRef<ConversationMessage[]>([]);
   const ownerRef = useRef<string | null>(null);
@@ -40,12 +48,17 @@ function Panel({
       const owner = session?.user.id ?? null;
       if (owner !== ownerRef.current) {
         historyRef.current = [];
+        setMessages([]);
         setPreview(undefined);
       }
       ownerRef.current = owner;
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    messageEndRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, answerState, preview]);
 
   async function ask(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -55,7 +68,6 @@ function Panel({
     dispatchPrompt({ type: "begin" });
     setAnswer("Thinking…");
     setAnswerState("thinking");
-    setProviderBadge(undefined);
     setPreview(undefined);
     let succeeded = false;
     try {
@@ -80,6 +92,7 @@ function Panel({
         question,
         history: historyRef.current,
         preferredProvider,
+        includeFinances,
         context: `${academicContext(units)}\n${careerContext(skills, events)}\n${tasks.filter(t => t.kind === "study").map(t => `Study block ${t.title} ${t.date}`).join("\n")}`,
       });
       const post = (accessToken: string) => fetch("/api/copilot", {
@@ -114,17 +127,24 @@ function Panel({
         setAnswer(`${message}${details}`);
         setAnswerState("error");
       } else {
-        if (isAgentId(j.providerUsed) && j.providerUsed !== "auto") {
-          setProviderBadge({
+        const provider = isAgentId(j.providerUsed) && j.providerUsed !== "auto"
+          ? {
             provider: j.providerUsed,
             ...(isAgentId(j.fallbackFrom) && j.fallbackFrom !== "auto" && j.usedFallback === true
               ? { fallbackFrom: j.fallbackFrom }
               : {}),
-          });
-        }
+          }
+          : undefined;
         const responseText = typeof j.answer === "string" ? j.answer : nudges(units, events).join("\n");
         setAnswer(responseText);
         setAnswerState(j.preview ? "pending" : "idle");
+        const userMessage: ChatMessage = { role: "user", text: question };
+        const assistantMessage: ChatMessage = {
+          role: "assistant",
+          text: responseText,
+          ...(provider ? { provider } : {}),
+        };
+        setMessages(previous => [...previous, userMessage, assistantMessage].slice(-80));
         const memoryText = j.preview
           ? `${responseText}\n${j.preview.lines.join("\n")}`
           : responseText;
@@ -158,39 +178,72 @@ function Panel({
     }
   }
 
+  function cancelPreview() {
+    setPreview(undefined);
+    setAnswer("Cancelled. Nothing was saved.");
+    setAnswerState("idle");
+    const message: ChatMessage = { role: "assistant", text: "Cancelled. Nothing was saved." };
+    setMessages(previous => [...previous, message].slice(-80));
+  }
+
   return (
+    <>
     <div className="copilot-content">
       {agentStorageMessage && <p className="agent-switcher-notice" role="status">{agentStorageMessage}</p>}
       <p className="copilot-privacy" role="note">
         <strong>Privacy first · Tier-0 free</strong>
-        <span>Only academic and career context is included by default. Don&apos;t enter raw health issues or exact financial balances in your question.</span>
+        <span>{includeFinances
+          ? "Opt-in includes aggregated monthly spending, income, category, budget and savings-goal summaries. Account IDs, balances, transaction lists and raw health notes are excluded."
+          : "Academic, career and Today schedule context only. Financial summaries are off; raw health notes and account balances are excluded."}</span>
       </p>
-      <p className="copilot-answer" data-state={answerState} role={answerState === "error" ? "alert" : "status"} aria-live="polite">
-        <span className="glyph-strip" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</span>
-        <span>
-          {answer || "Ask about your units, CATs or events."}
-          {providerBadge && (
-            <small className="copilot-provider-badge">
-              via {AI_AGENTS.find(agent => agent.id === providerBadge.provider)?.label}
-              {providerBadge.fallbackFrom && ` (fallback from ${AI_AGENTS.find(agent => agent.id === providerBadge.fallbackFrom)?.label})`}
-            </small>
-          )}
-        </span>
-      </p>
-      {preview && <ActionCard key={JSON.stringify(preview)} preview={preview} onCommitted={rememberCommit} onClose={() => { setPreview(undefined); setAnswer("Cancelled. Nothing was saved."); setAnswerState("idle"); }} />}
-      <form onSubmit={ask} className="copilot-form" aria-busy={prompt.submitting}>
+      <label className="copilot-finance-toggle">
+        <input
+          checked={includeFinances}
+          onChange={event => onIncludeFinancesChange(event.currentTarget.checked)}
+          type="checkbox"
+        />
+        <span>Include Finances</span>
+      </label>
+      {financeStorageMessage && <p className="agent-switcher-notice" role="status">{financeStorageMessage}</p>}
+      <div aria-label="Copilot conversation" className="copilot-message-list" role="log" aria-live="polite">
+        {messages.map((message, index) => (
+          <article className={`copilot-message copilot-message-${message.role}`} key={`${index}-${message.role}`}>
+            <span className="copilot-message-speaker">{message.role === "user" ? "You" : "Viwoni"}</span>
+            <p>{message.text}</p>
+            {message.provider && (
+              <small className="copilot-provider-badge">
+                via {AI_AGENTS.find(agent => agent.id === message.provider?.provider)?.label}
+                {message.provider.fallbackFrom && ` (fallback from ${AI_AGENTS.find(agent => agent.id === message.provider?.fallbackFrom)?.label})`}
+              </small>
+            )}
+          </article>
+        ))}
+        {(!messages.length || answerState === "thinking" || answerState === "error") && (
+          <p className="copilot-answer" data-state={answerState} role={answerState === "error" ? "alert" : "status"}>
+            <span className="glyph-strip" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</span>
+            <span>{answer || "Ask about your units, CATs or events."}</span>
+          </p>
+        )}
+        {preview && <ActionCard key={JSON.stringify(preview)} preview={preview} onCommitted={rememberCommit} onClose={cancelPreview} />}
+        <div ref={messageEndRef} />
+      </div>
+    </div>
+    <form onSubmit={ask} className="copilot-form" aria-busy={prompt.submitting}>
         <input ref={inputRef} aria-label="Ask Viwoni" name="q" placeholder="Ask about units, CATs or events" value={prompt.value} onChange={e => dispatchPrompt({ type: "change", value: e.target.value })} disabled={prompt.submitting} required />
         <button disabled={prompt.submitting}>{prompt.submitting ? "Sending…" : "Ask"}</button>
-      </form>
-    </div>
+    </form>
+    </>
   );
 }
 
 export default function Copilot() {
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [preferredProvider, setPreferredProvider] = useState<AgentId>("auto");
   const [agentStorageMessage, setAgentStorageMessage] = useState("");
+  const [includeFinances, setIncludeFinances] = useState(false);
+  const [financeStorageMessage, setFinanceStorageMessage] = useState("");
 
   useEffect(() => {
     try {
@@ -201,12 +254,61 @@ export default function Copilot() {
     }
 
     const syncAgent = (event: StorageEvent) => {
-      if (event.key !== AGENT_STORAGE_KEY) return;
-      if (isAgentId(event.newValue)) setPreferredProvider(event.newValue);
+      if (event.key === AGENT_STORAGE_KEY && isAgentId(event.newValue)) {
+        setPreferredProvider(event.newValue);
+      }
+      if (event.key === FINANCE_PREFERENCE_KEY) {
+        setIncludeFinances(event.newValue === "true");
+      }
     };
+    try {
+      setIncludeFinances(window.localStorage.getItem(FINANCE_PREFERENCE_KEY) === "true");
+    } catch {
+      setFinanceStorageMessage("Finance preference could not be loaded.");
+    }
     window.addEventListener("storage", syncAgent);
     return () => window.removeEventListener("storage", syncAgent);
   }, []);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [fullscreen]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (fullscreen) setFullscreen(false);
+      else setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen, open]);
+
+  function toggleDrawer() {
+    if (open) {
+      setOpen(false);
+      setFullscreen(false);
+      return;
+    }
+    setOpen(true);
+    setHasOpened(true);
+  }
+
+  function changeFinancePreference(enabled: boolean) {
+    setIncludeFinances(enabled);
+    try {
+      window.localStorage.setItem(FINANCE_PREFERENCE_KEY, String(enabled));
+      setFinanceStorageMessage("");
+    } catch {
+      setFinanceStorageMessage("Finance preference could not be saved.");
+    }
+  }
 
   return (
     <aside aria-label="Viwoni Copilot" className="copilot-dock">
@@ -215,16 +317,24 @@ export default function Copilot() {
         aria-expanded={open}
         aria-label={open ? "Close Viwoni Copilot" : "Open Viwoni Copilot"}
         className="copilot-launcher liquid-pill liquid-sheen"
-        onClick={() => { setOpen(!open); setHasOpened(true); }}
+        onClick={toggleDrawer}
         type="button"
       >
         <span aria-hidden="true" className="copilot-orb"><span /></span>
         <span>{open ? "Copilot open" : "Ask Viwoni"}</span>
       </button>
+      {open && fullscreen && (
+        <div
+          aria-hidden="true"
+          className="copilot-fullscreen-backdrop"
+          onClick={() => setFullscreen(false)}
+        />
+      )}
       {hasOpened && (
         <section
           aria-labelledby="viwoni-copilot-title"
-          className="copilot-popover glass glass-strong liquid-glass liquid-sheen"
+          aria-modal={fullscreen || undefined}
+          className={`copilot-popover glass glass-strong liquid-glass liquid-sheen${fullscreen ? " copilot-popover-fullscreen" : ""}`}
           id="viwoni-copilot-panel"
           role="dialog"
           hidden={!open}
@@ -235,11 +345,24 @@ export default function Copilot() {
               <p>Tier-0 free overseer</p>
             </div>
             <AgentSwitcher value={preferredProvider} onChange={setPreferredProvider} />
-            <ThemeSwitcher compact />
+            <button
+              aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              aria-pressed={fullscreen}
+              className="copilot-expand"
+              onClick={() => setFullscreen(!fullscreen)}
+              title={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              type="button"
+            >
+              <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+                {fullscreen
+                  ? <path d="M8 3H3v5m0-5 7 7M16 3h5v5m0-5-7 7M3 16v5h5m-5 0 7-7m8 7h5v-5m0 5-7-7" />
+                  : <path d="M3 9V3h6M3 3l7 7m5-7h6v6m0-6-7 7M3 15v6h6m-6 0 7-7m5 7h6v-6m0 6-7-7" />}
+              </svg>
+            </button>
             <button
               aria-label="Close Viwoni Copilot"
               className="copilot-close"
-              onClick={() => setOpen(false)}
+              onClick={() => { setOpen(false); setFullscreen(false); }}
               type="button"
             >
               ×
@@ -249,6 +372,9 @@ export default function Copilot() {
             preferredProvider={preferredProvider}
             setPreferredProvider={setPreferredProvider}
             agentStorageMessage={agentStorageMessage}
+            includeFinances={includeFinances}
+            onIncludeFinancesChange={changeFinancePreference}
+            financeStorageMessage={financeStorageMessage}
           />
         </section>
       )}

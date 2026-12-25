@@ -14,11 +14,18 @@ export const Action = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("budget_and_save_income"), from: text, amount: money, date,
     allocations: z.array(z.strictObject({ category: text, amount: money })).min(1).max(10),
     savings: z.strictObject({ goal: text, amount: money }).nullish() }),
+  z.strictObject({ type: z.literal("record_expense"), date, amount: money, category: text }),
+  z.strictObject({ type: z.literal("record_income"), date, amount: money, from: text }),
+  z.strictObject({ type: z.literal("set_monthly_budget"), starts: date, amount: money, category: text.optional() }),
+  z.strictObject({ type: z.literal("set_savings_target"), goal: text, target: money, deadline: date }),
 ]);
 export type Action = z.infer<typeof Action>;
 export const CommitResult = z.strictObject({
   id: z.uuid(),
-  type: z.enum(["create_unit", "record_assessment", "create_reminder_and_study_plan", "budget_and_save_income"]),
+  type: z.enum([
+    "create_unit", "record_assessment", "create_reminder_and_study_plan", "budget_and_save_income",
+    "record_expense", "record_income", "set_monthly_budget", "set_savings_target",
+  ]),
   records: z.array(z.record(z.string(), z.unknown())),
 });
 export const CommitBody = z.union([
@@ -27,9 +34,15 @@ export const CommitBody = z.union([
 ]);
 
 type Unit = { id: string; code: string; name: string; cats: number | null; assessments: { id: string; kind: string; title: string; due: string; score: number | null; out_of: number | null }[] };
-export type Data = { units: Unit[]; goals: { id: string; name: string; saved: number }[]; today: string };
+export type Data = {
+  units: Unit[];
+  goals: { id: string; name: string; target: number; saved: number; deadline: string }[];
+  budgets: { id: string; period: string; starts: string; amount: number; category: string }[];
+  today: string;
+};
 
 const norm = (s: string) => s.toLowerCase().replace(/\bmathematics\b|\bmath\b/g, "maths").replace(/[^a-z0-9]/g, "");
+const kes = (amount: number) => `KES ${amount.toFixed(2)}`;
 export function findUnit(units: Unit[], q: string): Unit {
   const n = norm(q);
   let hits = units.filter(u => norm(u.code) === n || norm(u.name) === n);
@@ -74,6 +87,53 @@ export function prepare(a: Action, d: Data): { plan: object; lines: string[] } {
     return {
       plan: { tasks, assessment: u && !exists ? { unit_id: u.id, title: a.title, due: a.date } : null },
       lines: [...tasks.map(t => `tasks (${t.kind}): ${t.date}${t.time ? ` ${t.time}` : ""} ${t.title}`), ...(u && !exists ? [`assessments: ${u.code} CAT on ${a.date}`] : [])],
+    };
+  }
+  if (a.type === "record_expense") {
+    if (a.date > d.today) throw new Error("An expense cannot be dated in the future.");
+    return {
+      plan: { date: a.date, amount: a.amount, category: a.category.trim(), tags: "" },
+      lines: [`transactions: record ${kes(a.amount)} in ${a.category.trim()} on ${a.date}`],
+    };
+  }
+  if (a.type === "record_income") {
+    if (a.date > d.today) throw new Error("Income cannot be dated in the future.");
+    return {
+      plan: { date: a.date, amount: a.amount, payer: a.from.trim() },
+      lines: [`incomes: record ${kes(a.amount)} from ${a.from.trim()} on ${a.date}`],
+    };
+  }
+  if (a.type === "set_monthly_budget") {
+    const category = a.category?.trim() ?? "";
+    const matches = d.budgets.filter(b => b.period === "month" && b.starts === a.starts && norm(b.category) === norm(category));
+    if (matches.length > 1) throw new Error("Several monthly budgets match. Update one in Finances first.");
+    const existing = matches[0];
+    return {
+      plan: { budget_id: existing?.id ?? null, period: "month", starts: a.starts, amount: a.amount, category },
+      lines: [existing
+        ? `budgets: update monthly ${category || "overall"} budget from ${kes(existing.amount)} to ${kes(a.amount)} starting ${a.starts}`
+        : `budgets: set monthly ${category || "overall"} budget to ${kes(a.amount)} starting ${a.starts}`],
+    };
+  }
+  if (a.type === "set_savings_target") {
+    if (a.deadline < d.today) throw new Error("A savings target deadline cannot be in the past.");
+    const matches = d.goals.filter(g => norm(g.name) === norm(a.goal));
+    if (matches.length > 1) throw new Error("Several savings goals match. Update one in Finances first.");
+    const existing = matches[0];
+    if (existing && a.target < existing.saved) {
+      throw new Error("A savings target cannot be less than the amount already saved.");
+    }
+    return {
+      plan: {
+        goal_id: existing?.id ?? null,
+        name: existing?.name ?? a.goal.trim(),
+        target: a.target,
+        saved: existing?.saved ?? 0,
+        deadline: a.deadline,
+      },
+      lines: [existing
+        ? `goals: update ${existing.name} target from ${kes(existing.target)} to ${kes(a.target)} by ${a.deadline}`
+        : `goals: set ${a.goal.trim()} savings target to ${kes(a.target)} by ${a.deadline}`],
     };
   }
   const cents = (n: number) => Math.round(n * 100);

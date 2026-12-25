@@ -520,6 +520,28 @@ h2 {
   transform-origin: bottom right;
 }
 
+.copilot-fullscreen-backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background: rgba(3, 5, 8, 0.62);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  pointer-events: auto;
+}
+
+.copilot-popover-fullscreen {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  animation: none;
+  transform: none;
+}
+
 .copilot-header {
   display: flex;
   flex-wrap: wrap;
@@ -577,7 +599,8 @@ h2 {
   line-height: 1.4;
 }
 
-.copilot-close {
+.copilot-close,
+.copilot-expand {
   display: grid;
   width: 2.25rem;
   height: 2.25rem;
@@ -592,10 +615,68 @@ h2 {
   line-height: 1;
 }
 
+.copilot-expand svg {
+  width: 1rem;
+  height: 1rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
 .copilot-content {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding: 0.9rem;
+}
+
+.copilot-finance-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--muted-color);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.75rem;
+}
+
+.copilot-finance-toggle input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--focus-color);
+}
+
+.copilot-message-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.copilot-message {
+  max-width: min(92%, 48rem);
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.75rem;
+  background: var(--glass-surface);
+  color: var(--text-color);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.copilot-message-user {
+  justify-self: end;
+  background: var(--glass-surface-strong);
+}
+
+.copilot-message-speaker {
+  color: var(--muted-color);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.copilot-message p {
+  margin: 0.25rem 0 0;
 }
 
 .copilot-privacy {
@@ -628,8 +709,30 @@ h2 {
 
 .copilot-form {
   display: flex;
+  flex: 0 0 auto;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-top: 1px solid var(--glass-border);
+  background: var(--glass-surface-strong);
+}
+
+.copilot-popover-fullscreen .copilot-header,
+.copilot-popover-fullscreen .copilot-content,
+.copilot-popover-fullscreen .copilot-form {
+  width: min(100%, 70rem);
+  margin-inline: auto;
+}
+
+.copilot-popover-fullscreen .copilot-header {
+  position: sticky;
+  top: 0;
+  background: var(--glass-surface-strong);
+}
+
+.copilot-popover-fullscreen .copilot-form {
+  position: sticky;
+  bottom: 0;
 }
 
 .copilot-form input {
@@ -869,6 +972,10 @@ h2 {
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+:root[data-theme="minimalist"] .copilot-popover-fullscreen {
+  border-radius: 0;
 }
 
 :root[data-theme="minimalist"] .copilot-launcher {
