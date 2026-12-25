@@ -13,10 +13,10 @@
 5. After creating it, turn off new sign-ups in Supabase Authentication settings.
 
 ## Career update
-Run `supabase/migrations/002_career.sql` once. For the free Copilot, add `GEMINI_API_KEY` and `GEMINI_MODEL` (a free-tier model ID from Google AI Studio) to `.env.local`, then restart.
+Run `supabase/migrations/002_career.sql` once. For the Copilot, add any provider keys from `.env.example` to `.env.local`, then restart. Auto tries Gemini, Groq, OpenRouter Free and NVIDIA NIM in order; you can also select a provider in the Copilot header.
 
 ## Manual tests
-1. Remove the Gemini key and ask Viwoni: you should see "Free AI is not set up" plus nudges.
+1. Remove all provider keys and ask Viwoni: the Copilot reports that no AI providers are available.
 2. On a unit, copy a brief, paste it into Claude, save the takeaways, reload: they remain.
 3. Add an event within 3 days of a CAT: the dashboard warns you.
 4. Go offline and press Sync: saved repositories stay with a warning.

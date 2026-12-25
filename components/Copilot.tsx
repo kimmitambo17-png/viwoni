@@ -6,9 +6,21 @@ import { db } from "@/lib/db";
 import { academicContext, careerContext, nudges } from "@/lib/ai";
 import { useTable, type Skill, type TechEvent } from "@/lib/useTable";
 import { appendConversation, promptInputReducer, type ConversationMessage } from "@/lib/conversation";
+import { AGENT_STORAGE_KEY, AI_AGENTS, isAgentId, type AgentId } from "@/lib/agents";
+import AgentSwitcher from "@/components/AgentSwitcher";
 import ThemeSwitcher from "@/components/ThemeSwitcher";
 
-function Panel() {
+type ProviderBadge = { provider: AgentId; fallbackFrom?: AgentId };
+
+function Panel({
+  preferredProvider,
+  setPreferredProvider,
+  agentStorageMessage,
+}: {
+  preferredProvider: AgentId;
+  setPreferredProvider: (provider: AgentId) => void;
+  agentStorageMessage: string;
+}) {
   const [preview, setPreview] = useState<Preview>();
   const { units = [] } = useUnits();
   const skills = useTable<Skill>("skills", "name").rows;
@@ -16,6 +28,7 @@ function Panel() {
   const tasks = useTable<{ title: string; kind: string; date: string }>("tasks", "date").rows;
   const [answer, setAnswer] = useState("");
   const [answerState, setAnswerState] = useState<"idle" | "thinking" | "pending" | "error">("idle");
+  const [providerBadge, setProviderBadge] = useState<ProviderBadge>();
   const [prompt, dispatchPrompt] = useReducer(promptInputReducer, { value: "", submitting: false });
   const inputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
@@ -42,6 +55,7 @@ function Panel() {
     dispatchPrompt({ type: "begin" });
     setAnswer("Thinking…");
     setAnswerState("thinking");
+    setProviderBadge(undefined);
     setPreview(undefined);
     let succeeded = false;
     try {
@@ -65,6 +79,7 @@ function Panel() {
       const payload = JSON.stringify({
         question,
         history: historyRef.current,
+        preferredProvider,
         context: `${academicContext(units)}\n${careerContext(skills, events)}\n${tasks.filter(t => t.kind === "study").map(t => `Study block ${t.title} ${t.date}`).join("\n")}`,
       });
       const post = (accessToken: string) => fetch("/api/copilot", {
@@ -83,7 +98,15 @@ function Panel() {
         }
         r = await post(accessToken);
       }
-      const j = await r.json() as { answer?: unknown; error?: unknown; details?: unknown; preview?: Preview };
+      const j = await r.json() as {
+        answer?: unknown;
+        error?: unknown;
+        details?: unknown;
+        preview?: Preview;
+        providerUsed?: unknown;
+        usedFallback?: unknown;
+        fallbackFrom?: unknown;
+      };
       setPreview(r.ok ? j.preview : undefined);
       if (!r.ok) {
         const message = typeof j.error === "string" ? j.error : "Copilot request failed.";
@@ -91,6 +114,14 @@ function Panel() {
         setAnswer(`${message}${details}`);
         setAnswerState("error");
       } else {
+        if (isAgentId(j.providerUsed) && j.providerUsed !== "auto") {
+          setProviderBadge({
+            provider: j.providerUsed,
+            ...(isAgentId(j.fallbackFrom) && j.fallbackFrom !== "auto" && j.usedFallback === true
+              ? { fallbackFrom: j.fallbackFrom }
+              : {}),
+          });
+        }
         const responseText = typeof j.answer === "string" ? j.answer : nudges(units, events).join("\n");
         setAnswer(responseText);
         setAnswerState(j.preview ? "pending" : "idle");
@@ -129,13 +160,22 @@ function Panel() {
 
   return (
     <div className="copilot-content">
+      {agentStorageMessage && <p className="agent-switcher-notice" role="status">{agentStorageMessage}</p>}
       <p className="copilot-privacy" role="note">
         <strong>Privacy first · Tier-0 free</strong>
         <span>Only academic and career context is included by default. Don&apos;t enter raw health issues or exact financial balances in your question.</span>
       </p>
       <p className="copilot-answer" data-state={answerState} role={answerState === "error" ? "alert" : "status"} aria-live="polite">
         <span className="glyph-strip" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</span>
-        <span>{answer || "Ask about your units, CATs or events."}</span>
+        <span>
+          {answer || "Ask about your units, CATs or events."}
+          {providerBadge && (
+            <small className="copilot-provider-badge">
+              via {AI_AGENTS.find(agent => agent.id === providerBadge.provider)?.label}
+              {providerBadge.fallbackFrom && ` (fallback from ${AI_AGENTS.find(agent => agent.id === providerBadge.fallbackFrom)?.label})`}
+            </small>
+          )}
+        </span>
       </p>
       {preview && <ActionCard key={JSON.stringify(preview)} preview={preview} onCommitted={rememberCommit} onClose={() => { setPreview(undefined); setAnswer("Cancelled. Nothing was saved."); setAnswerState("idle"); }} />}
       <form onSubmit={ask} className="copilot-form" aria-busy={prompt.submitting}>
@@ -149,6 +189,24 @@ function Panel() {
 export default function Copilot() {
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
+  const [preferredProvider, setPreferredProvider] = useState<AgentId>("auto");
+  const [agentStorageMessage, setAgentStorageMessage] = useState("");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(AGENT_STORAGE_KEY);
+      if (isAgentId(saved)) setPreferredProvider(saved);
+    } catch {
+      setAgentStorageMessage("Saved agent preference could not be loaded.");
+    }
+
+    const syncAgent = (event: StorageEvent) => {
+      if (event.key !== AGENT_STORAGE_KEY) return;
+      if (isAgentId(event.newValue)) setPreferredProvider(event.newValue);
+    };
+    window.addEventListener("storage", syncAgent);
+    return () => window.removeEventListener("storage", syncAgent);
+  }, []);
 
   return (
     <aside aria-label="Viwoni Copilot" className="copilot-dock">
@@ -176,6 +234,7 @@ export default function Copilot() {
               <h2 id="viwoni-copilot-title">Viwoni Copilot</h2>
               <p>Tier-0 free overseer</p>
             </div>
+            <AgentSwitcher value={preferredProvider} onChange={setPreferredProvider} />
             <ThemeSwitcher compact />
             <button
               aria-label="Close Viwoni Copilot"
@@ -186,7 +245,11 @@ export default function Copilot() {
               ×
             </button>
           </header>
-          <Panel />
+          <Panel
+            preferredProvider={preferredProvider}
+            setPreferredProvider={setPreferredProvider}
+            agentStorageMessage={agentStorageMessage}
+          />
         </section>
       )}
     </aside>

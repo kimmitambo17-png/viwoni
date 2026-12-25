@@ -522,6 +522,7 @@ h2 {
 
 .copilot-header {
   display: flex;
+  flex-wrap: wrap;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
@@ -538,6 +539,42 @@ h2 {
   margin: 0.25rem 0 0;
   color: var(--muted-color);
   font-size: 0.8rem;
+}
+
+.agent-switcher {
+  display: inline-flex;
+  align-items: center;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.7rem;
+}
+
+.agent-switcher select {
+  width: 8.5rem;
+  min-width: 0;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.5rem;
+  background: var(--control-surface);
+  color: var(--text-color);
+  font: inherit;
+}
+
+.agent-switcher-notice {
+  margin: 0.25rem 0;
+  color: var(--muted-color);
+  font-size: 0.68rem;
+}
+
+.copilot-provider-badge {
+  display: table;
+  margin-top: 0.4rem;
+  padding: 0.12rem 0.35rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  color: var(--muted-color);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.4;
 }
 
 .copilot-close {
