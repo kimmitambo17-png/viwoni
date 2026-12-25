@@ -228,8 +228,8 @@ function Panel({
         <div ref={messageEndRef} />
       </div>
     </div>
-    <form onSubmit={ask} className="copilot-form" aria-busy={prompt.submitting}>
-        <input ref={inputRef} aria-label="Ask Viwoni" name="q" placeholder="Ask about units, CATs or events" value={prompt.value} onChange={e => dispatchPrompt({ type: "change", value: e.target.value })} disabled={prompt.submitting} required />
+    <form onSubmit={ask} className="copilot-form" aria-busy={prompt.submitting} autoComplete="off">
+        <input ref={inputRef} aria-label="Ask Viwoni" autoComplete="off" name="q" placeholder="Ask about units, CATs or events" value={prompt.value} onChange={e => dispatchPrompt({ type: "change", value: e.target.value })} disabled={prompt.submitting} required />
         <button disabled={prompt.submitting}>{prompt.submitting ? "Sending…" : "Ask"}</button>
     </form>
     </>
