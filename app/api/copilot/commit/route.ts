@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     if (error) return fail(error.message, 409);
     const committed = CommitResult.safeParse(data);
     if (!committed.success) {
-      return fail("Commit status could not be confirmed. Check your records and apply migration 008 before retrying.", 502);
+      return fail("Commit status could not be confirmed. Apply the latest Supabase migrations before retrying.", 502);
     }
     return Response.json({ ok: true, ...committed.data });
   } catch (e) {

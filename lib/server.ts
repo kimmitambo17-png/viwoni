@@ -56,9 +56,22 @@ export async function session(req: Request) {
 }
 
 export async function loadData(db: SupabaseClient, includeFinanceRecords = false): Promise<Data> {
-  const units = await db.from("units").select("id, code, name, cats, assessments(*)");
+  const units = await db.from("units")
+    .select("id, code, name, assessments(id, kind, title, due), unit_assessments(*, assessment_scores(*))");
   if (units.error) throw new Error("Could not read your records.");
-  if (!includeFinanceRecords) return { units: units.data, goals: [], budgets: [], today: today() };
+  const academicUnits = (units.data ?? []).map(unit => ({
+    ...unit,
+    unit_assessments: (unit.unit_assessments ?? []).map(assessment => ({
+      ...assessment,
+      max_score: Number(assessment.max_score),
+      weight: Number(assessment.weight),
+      assessment_scores: (assessment.assessment_scores ?? []).map((score: Data["units"][number]["unit_assessments"][number]["assessment_scores"][number]) => ({
+        ...score,
+        score: score.score === null ? null : Number(score.score),
+      })),
+    })),
+  })) as Data["units"];
+  if (!includeFinanceRecords) return { units: academicUnits, goals: [], budgets: [], today: today() };
 
   const [goals, budgets] = await Promise.all([
     db.from("goals").select("id, name, target, saved, deadline"),
@@ -66,7 +79,7 @@ export async function loadData(db: SupabaseClient, includeFinanceRecords = false
   ]);
   if (goals.error || budgets.error) throw new Error("Could not read your finance records.");
   return {
-    units: units.data,
+    units: academicUnits,
     goals: goals.data.map(goal => ({
       ...goal,
       target: Number(goal.target),

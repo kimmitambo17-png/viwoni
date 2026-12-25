@@ -1,13 +1,59 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Action, CommitBody, CommitResult, prepare } from "../lib/actions.ts";
+import { earnedScore, remainingWeight } from "../lib/db.ts";
 import { stripJsonCodeFence, unitActionValidationMessage } from "../lib/copilot-output.ts";
 import { appendConversation, ConversationHistorySchema, MAX_HISTORY_MESSAGES, promptInputReducer, toGeminiContents } from "../lib/conversation.ts";
 import { notifyDataChanged, subscribeToDataChanges } from "../lib/data-refresh.ts";
 import { applyTheme, isTheme, readSavedTheme, saveTheme, THEME_STORAGE_KEY, THEMES } from "../lib/theme.ts";
-const d = { today: "2026-12-24", goals: [], units: [{ id: "u", code: "SMA2101", name: "Maths For Science", cats: null, assessments: [] }] };
+const d = {
+  today: "2026-12-24",
+  goals: [],
+  units: [{
+    id: "u",
+    code: "SMA2101",
+    name: "Maths For Science",
+    assessments: [],
+    unit_assessments: [
+      { id: "cat-1", title: "CAT 1", category: "cat", max_score: 30, weight: 15, due_date: null, assessment_scores: [] },
+      { id: "cat-2", title: "CAT 2", category: "cat", max_score: 30, weight: 15, due_date: null, assessment_scores: [] },
+      { id: "exam", title: "Main Exam", category: "exam", max_score: 100, weight: 70, due_date: null, assessment_scores: [] },
+    ],
+  }],
+};
 const cat = { type: "record_assessment", unit: "math for science", label: "CAT 1", score: 20, outOf: 30, date: "2026-12-24" };
-test("CAT score", () => assert.equal(prepare(Action.parse(cat), d).plan.cats, 66.7));
+test("assessment score computes weighted earned score and remaining weight", () => {
+  const result = prepare(Action.parse(cat), d);
+  assert.equal(result.plan.assessment_id, "cat-1");
+  assert.match(result.lines.join("\n"), /Current earned score: 0\.0% → 10\.0%/);
+  assert.match(result.lines.join("\n"), /Weight remaining: 85\.0%/);
+});
+test("Copilot configures dynamic unit assessment rows and permits draft weights", () => {
+  const action = Action.parse({
+    type: "configure_unit_assessments",
+    unit: "SMA2101",
+    assessments: [
+      { title: "CAT 1", category: "cat", maxScore: 30, weight: 15 },
+      { title: "Main Exam", category: "exam", maxScore: 100, weight: 70, dueDate: "2026-12-31" },
+    ],
+  });
+  const preview = prepare(action, d);
+  assert.equal(preview.plan.unit_id, "u");
+  assert.equal(preview.plan.assessments[0].max_score, 30);
+  assert.equal(preview.plan.assessments[1].due_date, "2026-12-31T00:00:00.000Z");
+  assert.match(preview.lines.at(-1), /85% \(draft; should equal 100%\)/);
+});
+test("unit grade helpers total weighted contributions and ungraded weights", () => {
+  const unit = {
+    unit_assessments: [
+      { weight: 15, max_score: 30, assessment_scores: [{ score: 20 }] },
+      { weight: 15, max_score: 30, assessment_scores: [] },
+      { weight: 70, max_score: 100, assessment_scores: [] },
+    ],
+  };
+  assert.equal(earnedScore(unit), 10);
+  assert.equal(remainingWeight(unit), 85);
+});
 test("impossible scores", () => { for (const score of [-1, 31]) assert.equal(Action.safeParse({ ...cat, score }).success, false); });
 test("99/30 is rejected", () => assert.equal(Action.safeParse({ ...cat, score: 99, outOf: 30 }).success, false));
 test("proposal can be submitted with the exact commit preview", () => {
@@ -25,7 +71,7 @@ test("add-unit proposal produces the UI unit columns and a committed record shap
   const preview = prepare(action, d);
   assert.deepEqual(preview.plan, {
     year: 2, semester: 2, code: "CSC 210", name: "Algorithms",
-    notes: "", target: null, assignments: null, cats: null, exam: null,
+    notes: "", target: null,
   });
   const commit = CommitBody.parse({
     id: "00000000-0000-4000-8000-000000000001",
@@ -50,7 +96,7 @@ test("add unit ICS 2001 Computer Systems for Year 1 Semester 1 parses without da
   const preview = prepare(action, { ...d, units: [] });
   assert.deepEqual(preview.plan, {
     year: 1, semester: 1, code: "ICS 2001", name: "Computer Systems",
-    notes: "", target: null, assignments: null, cats: null, exam: null,
+    notes: "", target: null,
   });
   assert.match(preview.lines[0], /ICS 2001 Computer Systems \(1, semester 1\)/);
   assert.deepEqual(

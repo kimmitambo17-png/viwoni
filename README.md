@@ -22,8 +22,8 @@ Run `supabase/migrations/002_career.sql` once. For the Copilot, add any provider
 4. Go offline and press Sync: saved repositories stay with a warning.
 5. Sign in as a second user: none of the first user's records appear.
 
-## Health, money and daily update
-Run `003_health.sql`, `004_finances.sql`, `005_daily.sql`, `006_ai_usage.sql`, `007_copilot_actions.sql`, `008_copilot_commit_results.sql` and `009_copilot_finance_actions.sql` once each, in order, in the Supabase SQL Editor.
+## Health, money, daily and academic grades
+Run `003_health.sql`, `004_finances.sql`, `005_daily.sql`, `006_ai_usage.sql`, `007_copilot_actions.sql`, `008_copilot_commit_results.sql`, `009_copilot_finance_actions.sql` and `010_dynamic_unit_assessments.sql` once each, in order, in the Supabase SQL Editor. Migration 010 creates per-unit assessment structures and per-user scores, carries forward existing assessment data, and removes the old unit-level CAT/assignment/exam columns.
 
 6. Privacy: leave Include Finances off and ask Viwoni; no finance summary is sent. Opt in and verify only monthly aggregates appear, never account IDs or transaction rows. Health notes stay excluded.
 7. Edit, then delete, a skill and an expense. Delete must ask you to confirm.

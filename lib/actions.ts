@@ -3,6 +3,8 @@ import { z } from "zod";
 const date = z.iso.date();
 const text = z.string().trim().min(1).max(80);
 const money = z.number().positive().max(10_000_000).multipleOf(0.01);
+const assessmentCategory = z.enum(["cat", "assignment", "project", "lab", "exam"]);
+const assessmentDate = z.union([z.iso.datetime(), date]).nullable().optional();
 const year = z.preprocess(value => {
   if (typeof value !== "string") return value;
   const match = value.trim().match(/^(?:year\s*)?([1-4])(?:\s+semester\s*[1-2])?$/i);
@@ -16,7 +18,27 @@ const semester = z.preprocess(value => {
 
 const ActionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("create_unit"), year, semester, code: text, name: text }),
-  z.strictObject({ type: z.literal("record_assessment"), unit: text, label: text, score: z.number().min(0), outOf: z.number().positive().max(1000), date })
+  z.strictObject({
+    type: z.literal("configure_unit_assessments"),
+    unit: text,
+    assessments: z.array(z.strictObject({
+      title: text,
+      category: assessmentCategory,
+      maxScore: z.number().positive().max(1000),
+      weight: z.number().min(0).max(100),
+      dueDate: assessmentDate,
+    })).min(1).max(40)
+      .refine(rows => new Set(rows.map(row => norm(row.title))).size === rows.length, "Assessment titles must be unique."),
+  }),
+  z.strictObject({
+    type: z.literal("record_assessment"),
+    unit: text,
+    label: text,
+    category: assessmentCategory.optional(),
+    score: z.number().min(0),
+    outOf: z.number().positive().max(1000),
+    date: date.optional(),
+  })
     .refine(a => a.score <= a.outOf, "Score is higher than the total."),
   z.strictObject({ type: z.literal("create_reminder_and_study_plan"), title: text, date, unit: text.nullish(),
     reminders: z.array(z.strictObject({ title: text, date })).max(5),
@@ -45,7 +67,7 @@ export type Action = z.infer<typeof Action>;
 export const CommitResult = z.strictObject({
   id: z.uuid(),
   type: z.enum([
-    "create_unit", "record_assessment", "create_reminder_and_study_plan", "budget_and_save_income",
+    "create_unit", "configure_unit_assessments", "record_assessment", "create_reminder_and_study_plan", "budget_and_save_income",
     "record_expense", "record_income", "set_monthly_budget", "set_savings_target",
   ]),
   records: z.array(z.record(z.string(), z.unknown())),
@@ -55,7 +77,22 @@ export const CommitBody = z.union([
   z.strictObject({ id: z.uuid(), action: Action, lines: z.array(z.string()) }),
 ]);
 
-type Unit = { id: string; code: string; name: string; cats: number | null; assessments: { id: string; kind: string; title: string; due: string; score: number | null; out_of: number | null }[] };
+type UnitAssessment = {
+  id: string;
+  title: string;
+  category: z.infer<typeof assessmentCategory>;
+  max_score: number;
+  weight: number;
+  due_date: string | null;
+  assessment_scores: { score: number | null }[];
+};
+type Unit = {
+  id: string;
+  code: string;
+  name: string;
+  assessments: { id: string; kind: string; title: string; due: string }[];
+  unit_assessments: UnitAssessment[];
+};
 export type Data = {
   units: Unit[];
   goals: { id: string; name: string; target: number; saved: number; deadline: string }[];
@@ -78,25 +115,63 @@ export function prepare(a: Action, d: Data): { plan: object; lines: string[] } {
   if (a.type === "create_unit") {
     if (d.units.some(u => norm(u.code) === norm(a.code))) throw new Error(`Unit code "${a.code}" already exists.`);
     return {
-      plan: { year: a.year, semester: a.semester, code: a.code.trim(), name: a.name.trim(), notes: "", target: null, assignments: null, cats: null, exam: null },
+      plan: { year: a.year, semester: a.semester, code: a.code.trim(), name: a.name.trim(), notes: "", target: null },
       lines: [`units: add ${a.code.trim()} ${a.name.trim()} (${a.year}, semester ${a.semester})`],
     };
   }
-  if (a.type === "record_assessment") {
-    if (a.date > d.today) throw new Error("A score cannot be dated in the future.");
+  if (a.type === "configure_unit_assessments") {
     const u = findUnit(d.units, a.unit);
-    const cats = u.assessments.filter(x => x.kind === "CAT");
-    const same = cats.filter(x => norm(x.title) === norm(a.label) || x.due === a.date);
-    if (same.some(x => x.score != null)) throw new Error("A score is already recorded for that CAT. Nothing was changed.");
-    if (same.length > 1) throw new Error("Several CATs match. Give the exact title.");
-    const old = same[0];
-    const marks = [...cats.filter(x => x.score != null).map(x => x.score! / x.out_of!), a.score / a.outOf];
-    const average = Math.round(marks.reduce((s, m) => s + m, 0) / marks.length * 1000) / 10;
+    const assessments = a.assessments.map((item, order_index) => ({
+      title: item.title.trim(),
+      category: item.category,
+      max_score: item.maxScore,
+      weight: item.weight,
+      due_date: item.dueDate && item.dueDate.length === 10
+        ? `${item.dueDate}T00:00:00.000Z`
+        : item.dueDate ?? null,
+      order_index,
+    }));
+    const total = assessments.reduce((sum, item) => sum + item.weight, 0);
     return {
-      plan: { unit_id: u.id, assessment_id: old?.id ?? null, title: old?.title ?? a.label, due: old?.due ?? a.date, score: a.score, out_of: a.outOf, cats: average },
-      lines: [`assessments: ${old ? "add score to" : "new"} ${u.code} ${old?.title ?? a.label}, ${old?.due ?? a.date}`, `Score: ${a.score}/${a.outOf}`,
-        `units.cats: ${u.cats ?? "empty"} → ${average}% (average of ${marks.length} recorded)`,
-        ...(u.cats != null && marks.length === 1 ? ["Warning: this replaces the CAT mark you typed in."] : [])],
+      plan: { unit_id: u.id, assessments },
+      lines: [
+        `unit_assessments: replace ${u.code} structure with ${assessments.length} assessments`,
+        `Existing structure: ${u.unit_assessments.length
+          ? u.unit_assessments.map(item => {
+            const score = item.assessment_scores.find(value => value.score !== null)?.score;
+            return `${item.title} (${item.category}, ${item.weight}%, max ${item.max_score}${score == null ? "" : `, score ${score}`})`;
+          }).join(", ")
+          : "empty"}`,
+        ...assessments.map(item => `${item.title}: ${item.category}, ${item.max_score} points, ${item.weight}%${item.due_date ? `, due ${item.due_date}` : ""}`),
+        `Total weight: ${Number(total.toFixed(2))}%${Math.abs(total - 100) < 0.01 ? "" : " (draft; should equal 100%)"}`,
+      ],
+    };
+  }
+  if (a.type === "record_assessment") {
+    const u = findUnit(d.units, a.unit);
+    const category = a.category ?? "cat";
+    const same = u.unit_assessments.filter(x => x.category === category &&
+      (norm(x.title) === norm(a.label) || (a.date != null && x.due_date?.slice(0, 10) === a.date)));
+    if (same.length > 1) throw new Error("Several assessments match. Give the exact title.");
+    const old = same[0];
+    if (!old) throw new Error(`No ${category} assessment named "${a.label}" exists for ${u.code}. Configure the unit assessments first.`);
+    if (old.max_score !== a.outOf) throw new Error(`${old.title} is out of ${old.max_score}, not ${a.outOf}.`);
+    if (old.assessment_scores.some(value => value.score !== null)) throw new Error("A score is already recorded for that assessment. Nothing was changed.");
+    const earned = u.unit_assessments.reduce((sum, item) => {
+      const score = item.assessment_scores.find(value => value.score !== null)?.score;
+      return typeof score === "number" ? sum + score / item.max_score * item.weight : sum;
+    }, 0);
+    const remaining = u.unit_assessments.reduce((sum, item) =>
+      sum + (item.assessment_scores.some(value => value.score !== null) ? 0 : item.weight), 0);
+    const projected = earned + a.score / old.max_score * old.weight;
+    return {
+      plan: { unit_id: u.id, assessment_id: old.id, score: a.score },
+      lines: [
+        `assessment_scores: record ${u.code} ${old.title}`,
+        `Score: ${a.score}/${old.max_score} (${(a.score / old.max_score * 100).toFixed(1)}%)`,
+        `Current earned score: ${earned.toFixed(1)}% → ${projected.toFixed(1)}%`,
+        `Weight remaining: ${Math.max(0, remaining - old.weight).toFixed(1)}%`,
+      ],
     };
   }
   if (a.type === "create_reminder_and_study_plan") {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useUnits } from "@/components/useUnits";
 import Today from "@/components/Today";
 import Overseer from "@/components/Overseer";
-import { average } from "@/lib/db";
+import { earnedScore, remainingWeight } from "@/lib/db";
 
 export default function Dashboard() {
   const { units, error } = useUnits();
@@ -24,8 +24,9 @@ export default function Dashboard() {
         <p className="text-muted mb-4">Current units and progress at a glance.</p>
         {featuredUnits.map(u => (
           <div key={u.id} className="mb-2">
-            {u.code} {u.name}: {average(u) == null ? "no marks yet" : `${average(u)}%`}
-            <div className="glass-progress-track h-2"><div className="glass-progress-fill" style={{ width: `${average(u) ?? 0}%` }} /></div>
+            {u.code} {u.name}: {earnedScore(u) == null ? "no marks yet" : `${earnedScore(u)!.toFixed(1)}% earned`}
+            {" · "}{remainingWeight(u).toFixed(1)}% remaining
+            <div className="glass-progress-track h-2"><div className="glass-progress-fill" style={{ width: `${Math.min(100, earnedScore(u) ?? 0)}%` }} /></div>
           </div>
         ))}
         {!featuredUnits.length && <p className="text-muted">Add your first unit in Academics.</p>}

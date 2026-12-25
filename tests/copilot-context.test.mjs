@@ -1,6 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { academicContext } from "../lib/ai.ts";
 import { buildCopilotPrompt } from "../lib/copilot-context.ts";
+
+test("academic context exposes dynamic assessment structure and recorded scores", () => {
+  const context = academicContext([{
+    code: "SMA2101",
+    name: "Discrete Math",
+    assessments: [],
+    unit_assessments: [{
+      title: "CAT 1",
+      category: "cat",
+      max_score: 30,
+      weight: 15,
+      due_date: null,
+      assessment_scores: [{ score: 20 }],
+    }],
+  }]);
+
+  assert.match(context, /CAT 1 \(cat, 15%, max 30, score 20\)/);
+});
 
 test("Copilot prompt includes Today-card events and quick captures", () => {
   const prompt = buildCopilotPrompt({
