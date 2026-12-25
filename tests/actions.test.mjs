@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Action, CommitBody, CommitResult, prepare } from "../lib/actions.ts";
+import { stripJsonCodeFence, unitActionValidationMessage } from "../lib/copilot-output.ts";
 import { appendConversation, ConversationHistorySchema, MAX_HISTORY_MESSAGES, promptInputReducer, toGeminiContents } from "../lib/conversation.ts";
 import { notifyDataChanged, subscribeToDataChanges } from "../lib/data-refresh.ts";
 import { applyTheme, isTheme, readSavedTheme, saveTheme, THEME_STORAGE_KEY, THEMES } from "../lib/theme.ts";
@@ -20,10 +21,10 @@ test("proposal can be submitted with the exact commit preview", () => {
   assert.deepEqual(prepare(commit.action, d), preview);
 });
 test("add-unit proposal produces the UI unit columns and a committed record shape", () => {
-  const action = Action.parse({ type: "create_unit", year: 2026, semester: 2, code: "CSC 210", name: "Algorithms" });
+  const action = Action.parse({ type: "create_unit", year: 2, semester: 2, code: "CSC 210", name: "Algorithms" });
   const preview = prepare(action, d);
   assert.deepEqual(preview.plan, {
-    year: 2026, semester: 2, code: "CSC 210", name: "Algorithms",
+    year: 2, semester: 2, code: "CSC 210", name: "Algorithms",
     notes: "", target: null, assignments: null, cats: null, exam: null,
   });
   const commit = CommitBody.parse({
@@ -37,6 +38,58 @@ test("add-unit proposal produces the UI unit columns and a committed record shap
     type: "create_unit",
     records: [{ id: "unit-id", user_id: "user-id", ...preview.plan }],
   }).records.length, 1);
+});
+test("add unit ICS 2001 Computer Systems for Year 1 Semester 1 parses without date or marks", () => {
+  const action = Action.parse({
+    type: "create_unit",
+    year: "Year 1",
+    semester: "Semester 1",
+    code: "ICS 2001",
+    name: "Computer Systems",
+  });
+  const preview = prepare(action, { ...d, units: [] });
+  assert.deepEqual(preview.plan, {
+    year: 1, semester: 1, code: "ICS 2001", name: "Computer Systems",
+    notes: "", target: null, assignments: null, cats: null, exam: null,
+  });
+  assert.match(preview.lines[0], /ICS 2001 Computer Systems \(1, semester 1\)/);
+  assert.deepEqual(
+    Action.parse({ type: "create_unit", year: 1, semester: 1, code: "ICS 2001", name: "Computer Systems" }),
+    action,
+  );
+  assert.deepEqual(
+    Action.parse({ type: "add_unit", year: 1, semester: 1, code: "ICS 2001", name: "Computer Systems" }),
+    action,
+  );
+  const combinedYear = Action.parse({
+    type: "create_unit",
+    year: "Year 1 Semester 1",
+    semester: 1,
+    code: "ICS 2001",
+    name: "Computer Systems",
+  });
+  assert.equal(combinedYear.year, 1);
+});
+test("unit action validation identifies fields and provider JSON fences are stripped", () => {
+  const invalid = Action.safeParse({
+    type: "create_unit",
+    year: "Year 5",
+    semester: "Semester 3",
+    code: "",
+    name: "",
+  });
+  assert.equal(invalid.success, false);
+  if (!invalid.success) {
+    const message = unitActionValidationMessage(invalid.error.issues);
+    assert.match(message, /Unit code/);
+    assert.match(message, /Unit name/);
+    assert.match(message, /Year \(1-4\)/);
+    assert.match(message, /Semester \(1-2\)/);
+  }
+  assert.deepEqual(
+    JSON.parse(stripJsonCodeFence('```json\n{"reply":"Ready","action":null}\n```')),
+    { reply: "Ready", action: null },
+  );
 });
 test("conversation history keeps only the last bounded messages", () => {
   let history = [];

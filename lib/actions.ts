@@ -3,9 +3,19 @@ import { z } from "zod";
 const date = z.iso.date();
 const text = z.string().trim().min(1).max(80);
 const money = z.number().positive().max(10_000_000).multipleOf(0.01);
+const year = z.preprocess(value => {
+  if (typeof value !== "string") return value;
+  const match = value.trim().match(/^(?:year\s*)?([1-4])(?:\s+semester\s*[1-2])?$/i);
+  return match ? Number(match[1]) : value;
+}, z.number().int().min(1).max(4));
+const semester = z.preprocess(value => {
+  if (typeof value !== "string") return value;
+  const match = value.trim().match(/^(?:semester\s*)?([1-2])$/i);
+  return match ? Number(match[1]) : value;
+}, z.number().int().min(1).max(2));
 
-export const Action = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("create_unit"), year: z.number().int().min(1900).max(2200), semester: z.number().int().min(1).max(3), code: text, name: text }),
+const ActionSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("create_unit"), year, semester, code: text, name: text }),
   z.strictObject({ type: z.literal("record_assessment"), unit: text, label: text, score: z.number().min(0), outOf: z.number().positive().max(1000), date })
     .refine(a => a.score <= a.outOf, "Score is higher than the total."),
   z.strictObject({ type: z.literal("create_reminder_and_study_plan"), title: text, date, unit: text.nullish(),
@@ -19,6 +29,18 @@ export const Action = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("set_monthly_budget"), starts: date, amount: money, category: text.optional() }),
   z.strictObject({ type: z.literal("set_savings_target"), goal: text, target: money, deadline: date }),
 ]);
+export const Action = z.preprocess(value => {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    "type" in value &&
+    value.type === "add_unit"
+  ) {
+    return { ...value, type: "create_unit" };
+  }
+  return value;
+}, ActionSchema);
 export type Action = z.infer<typeof Action>;
 export const CommitResult = z.strictObject({
   id: z.uuid(),
