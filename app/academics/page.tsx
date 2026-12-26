@@ -80,7 +80,7 @@ export default function Academics() {
   return (
     <div className="route-bento-grid route-stagger">
       <BentoPanel className="route-span-full academics-overview" eyebrow="JKUAT · YOUR LEARNING" title="Academic progress"
-        actions={<DotProgressRing label={`Overall graded progress: ${Math.round(overall)}%`} size={82} value={overall} />}>
+        actions={<div className="academics-route-actions"><Link className="panel-action-link" href="/academics/timetable">Timetable →</Link><DotProgressRing label={`Overall graded progress: ${Math.round(overall)}%`} size={82} value={overall} /></div>}>
         <p className="route-caption">{units.length} courses tracked across {terms.length} semesters. Select a course to manage modules, assignments and exams.</p>
         {error && <p className="route-error" role="alert">{error}</p>}
       </BentoPanel>
