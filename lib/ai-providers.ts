@@ -1,6 +1,6 @@
 import type { AgentId } from "./agents";
+import type { ProviderId } from "./ai-usage";
 
-type ProviderId = Exclude<AgentId, "auto">;
 type Environment = Readonly<Record<string, string | undefined>>;
 
 const PROVIDER_ORDER: readonly ProviderId[] = ["gemini", "groq", "openrouter", "nvidia"];
@@ -24,22 +24,25 @@ const OPENAI_MODELS: Record<Exclude<ProviderId, "gemini">, string> = {
 export type ProviderFailure = {
   provider: ProviderId;
   status?: number;
-  reason: "not_configured" | "request" | "timeout";
+  reason: "not_configured" | "daily_limit" | "rate_limited" | "request" | "timeout";
 };
 
 export class ProviderRequestError extends Error {
   readonly status?: number;
   readonly timedOut: boolean;
+  readonly rateLimited: boolean;
 
   constructor(
     message: string,
     status?: number,
     timedOut = false,
+    rateLimited = status === 429,
   ) {
     super(message);
     this.name = "ProviderRequestError";
     this.status = status;
     this.timedOut = timedOut;
+    this.rateLimited = rateLimited;
   }
 }
 
@@ -56,7 +59,7 @@ export class ProviderRoutingError extends Error {
 export function providerOrder(preferredProvider: AgentId): ProviderId[] {
   return preferredProvider === "auto"
     ? [...PROVIDER_ORDER]
-    : [preferredProvider, ...PROVIDER_ORDER.filter(provider => provider !== preferredProvider)];
+    : [preferredProvider];
 }
 
 export function hasConfiguredProvider(env: Environment = process.env) {
@@ -67,6 +70,7 @@ export async function withProviderFailover<T>(
   preferredProvider: AgentId,
   env: Environment,
   requestProvider: (provider: ProviderId, apiKey: string) => Promise<T>,
+  canUseProvider: (provider: ProviderId) => Promise<boolean> = async () => true,
 ): Promise<{ result: T; providerUsed: ProviderId; usedFallback: boolean; fallbackFrom?: ProviderId }> {
   const order = providerOrder(preferredProvider);
   const failures: ProviderFailure[] = [];
@@ -75,6 +79,10 @@ export async function withProviderFailover<T>(
     const apiKey = env[API_KEY_ENV[provider]]?.trim();
     if (!apiKey) {
       failures.push({ provider, reason: "not_configured" });
+      continue;
+    }
+    if (!await canUseProvider(provider)) {
+      failures.push({ provider, reason: "daily_limit" });
       continue;
     }
 
@@ -101,16 +109,12 @@ export async function withProviderFailover<T>(
         ...(requestError?.status === undefined ? {} : { status: requestError.status }),
         reason: requestError?.timedOut || (error instanceof Error && error.name === "TimeoutError")
           ? "timeout"
-          : "request",
+          : requestError?.rateLimited
+            ? "rate_limited"
+            : "request",
       });
 
-      const shouldContinue = preferredProvider === "auto" ||
-        requestError?.timedOut === true ||
-        requestError?.status === 429 ||
-        (requestError?.status !== undefined && requestError.status >= 500) ||
-        requestError?.status === undefined ||
-        !(error instanceof ProviderRequestError);
-      if (!shouldContinue) break;
+      if (preferredProvider !== "auto") break;
     }
   }
 
@@ -209,7 +213,9 @@ async function completeProvider(
   }
 
   if (!response.ok) {
-    throw new ProviderRequestError("AI provider rejected the request.", response.status);
+    const errorBody = await response.text();
+    const isQuotaFailure = /rate.?limit|quota|resource[_\s-]?exhausted|too[_\s-]?many[_\s-]?requests/i.test(errorBody);
+    throw new ProviderRequestError("AI provider rejected the request.", response.status, false, isQuotaFailure);
   }
 
   const payload: unknown = await response.json().catch(() => null);
@@ -244,10 +250,12 @@ export function completeWithFailover(
   prompt: string,
   history: HistoryMessage[],
   env: Environment = process.env,
+  canUseProvider?: (provider: ProviderId) => Promise<boolean>,
 ) {
   return withProviderFailover(
     preferredProvider,
     env,
     (provider, apiKey) => completeProvider(provider, apiKey, systemInstruction, prompt, history, env),
+    canUseProvider,
   );
 }

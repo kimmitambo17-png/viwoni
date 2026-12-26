@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  AiUsageError,
+  consumeProviderUsage,
+  providerDailyLimits,
+  type ProviderDailyLimits,
+} from "@/lib/ai-usage";
 import { configurationResponse, session } from "@/lib/server";
 
 export const runtime = "nodejs";
@@ -49,9 +55,17 @@ export async function POST(req: Request) {
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return Response.json({ error: "Gemini parsing is unavailable. Set GEMINI_API_KEY." }, { status: 503 });
-  const { data: quota, error: quotaError } = await db.rpc("use_ai");
-  if (quotaError || !quota) {
-    return Response.json({ error: quotaError ? "Usage check failed." : "Daily free AI limit reached." }, { status: 429 });
+  let dailyLimits: ProviderDailyLimits;
+  try {
+    dailyLimits = providerDailyLimits();
+    if (!await consumeProviderUsage(db, "gemini", dailyLimits)) {
+      return Response.json({ error: "Gemini's daily free limit reached." }, { status: 429 });
+    }
+  } catch (error) {
+    if (error instanceof AiUsageError) {
+      return Response.json({ error: error.message }, { status: 503 });
+    }
+    throw error;
   }
   const model = process.env.GEMINI_TIMETABLE_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const bytes = Buffer.from(await file.arrayBuffer()).toString("base64");

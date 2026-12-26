@@ -13,7 +13,7 @@
 5. After creating it, turn off new sign-ups in Supabase Authentication settings.
 
 ## Career update
-Run `supabase/migrations/002_career.sql` once. For the Copilot, add any provider keys from `.env.example` to `.env.local`, then restart. Auto tries Gemini, Groq, OpenRouter Free and NVIDIA NIM in order; you can also select a provider in the Copilot header.
+Run `supabase/migrations/002_career.sql` once. For the Copilot, add any provider keys from `.env.example` to `.env.local`, then restart. Auto tries Gemini, Groq, OpenRouter Free and NVIDIA NIM in order, skipping providers at their own daily limit and falling back after a rate limit; you can also select a provider in the Copilot header. Each provider defaults to 50 requests per user per day. Optionally override limits with `AI_DAILY_LIMITS`, a JSON object such as `{"gemini":50,"groq":50,"openrouter":50,"nvidia":50}`; omitted providers retain their defaults and zero disables that provider for daily usage.
 
 ## Manual tests
 1. Remove all provider keys and ask Viwoni: the Copilot reports that no AI providers are available.
@@ -23,7 +23,7 @@ Run `supabase/migrations/002_career.sql` once. For the Copilot, add any provider
 5. Sign in as a second user: none of the first user's records appear.
 
 ## Health, money, daily, preferences and academic grades
-Run `003_health.sql`, `004_finances.sql`, `005_daily.sql`, `006_ai_usage.sql`, `007_copilot_actions.sql`, `008_copilot_commit_results.sql`, `009_copilot_finance_actions.sql`, `010_dynamic_unit_assessments.sql`, `011_user_preferences.sql`, `012_unit_assessment_notes.sql`, `013_notifications_and_timetable.sql`, and `014_push_device_presence.sql` once each, in order, in the Supabase SQL Editor. Migration 010 creates per-unit assessment structures and per-user scores, carries forward existing assessment data, and removes the old unit-level CAT/assignment/exam columns. Migration 011 creates the RLS-protected per-user JSON preferences row used to sync themes, widget layout, tab order and Viwoni companion settings. Migrations 013–014 add timetable/notification data and per-device presence used to route alerts.
+Run `003_health.sql`, `004_finances.sql`, `005_daily.sql`, `006_ai_usage.sql`, `007_copilot_actions.sql`, `008_copilot_commit_results.sql`, `009_copilot_finance_actions.sql`, `010_dynamic_unit_assessments.sql`, `011_user_preferences.sql`, `012_unit_assessment_notes.sql`, `013_notifications_and_timetable.sql`, `014_push_device_presence.sql`, and `015_ai_usage_per_provider.sql` once each, in order, in the Supabase SQL Editor. Migration 010 creates per-unit assessment structures and per-user scores, carries forward existing assessment data, and removes the old unit-level CAT/assignment/exam columns. Migration 011 creates the RLS-protected per-user JSON preferences row used to sync themes, widget layout, tab order and Viwoni companion settings. Migrations 013–014 add timetable/notification data and per-device presence used to route alerts. Migration 015 retains existing usage as legacy rows and adds independent provider counters.
 
 ## Web Push and timetable reminders
 1. Generate VAPID keys with `npx web-push generate-vapid-keys`. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (a valid `mailto:` address or HTTPS contact URI) in `.env.local` and deployment environment variables. Keep the private key server-only.
@@ -34,4 +34,4 @@ Run `003_health.sql`, `004_finances.sql`, `005_daily.sql`, `006_ai_usage.sql`, `
 
 6. Privacy: leave Include Finances off and ask Viwoni; no finance summary is sent. Opt in and verify only monthly aggregates appear, never account IDs or transaction rows. Health notes stay excluded.
 7. Edit, then delete, a skill and an expense. Delete must ask you to confirm.
-8. Quota: set today's `ai_usage.calls` to 50 in Supabase, then ask Viwoni: "Daily free limit reached" and nudges appear.
+8. Quota: check a provider's `ai_usage` row (`provider` and `day`); reaching that provider's limit should make Auto try another configured provider.

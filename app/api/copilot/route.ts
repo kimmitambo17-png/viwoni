@@ -2,6 +2,12 @@ import { Action, prepare } from "../../../lib/actions";
 import { today } from "../../../lib/ai";
 import { parsePreferredProvider } from "../../../lib/agents";
 import { completeWithFailover, hasConfiguredProvider, ProviderRoutingError } from "../../../lib/ai-providers";
+import {
+  AiUsageError,
+  consumeProviderUsage,
+  providerDailyLimits,
+  type ProviderDailyLimits,
+} from "../../../lib/ai-usage";
 import { buildCopilotPrompt } from "../../../lib/copilot-context";
 import { financeContext } from "../../../lib/finance-context";
 import { actionValidationMessage, stripJsonCodeFence, unitActionValidationMessage } from "../../../lib/copilot-output";
@@ -56,9 +62,14 @@ export async function POST(req: Request) {
     return Response.json({ error: "All configured AI providers are unavailable." }, { status: 503 });
   }
 
-  const quota = await auth.rpc("use_ai");
-  if (quota.error || !quota.data) {
-    return Response.json({ error: quota.error ? "Usage check failed." : "Daily free limit reached." }, { status: 429 });
+  let dailyLimits: ProviderDailyLimits;
+  try {
+    dailyLimits = providerDailyLimits();
+  } catch (error) {
+    if (error instanceof AiUsageError) {
+      return Response.json({ error: error.message }, { status: 503 });
+    }
+    throw error;
   }
 
   const todayDate = today();
@@ -97,9 +108,29 @@ export async function POST(req: Request) {
       SYSTEM_INSTRUCTION,
       prompt,
       history.data,
+      process.env,
+      provider => consumeProviderUsage(auth, provider, dailyLimits),
     );
   } catch (error) {
+    if (error instanceof AiUsageError) {
+      return Response.json({ error: error.message }, { status: 503 });
+    }
     if (!(error instanceof ProviderRoutingError)) throw error;
+    const configuredFailures = error.failures.filter(failure => failure.reason !== "not_configured");
+    if (configuredFailures.length > 0 && configuredFailures.every(failure => failure.reason === "daily_limit")) {
+      const provider = configuredFailures[0].provider;
+      const providerName = {
+        gemini: "Gemini",
+        groq: "Groq",
+        openrouter: "OpenRouter",
+        nvidia: "NVIDIA",
+      }[provider];
+      return Response.json({
+        error: preferredProvider === "auto"
+          ? "Daily free limit reached."
+          : `${providerName}'s daily free limit reached.`,
+      }, { status: 429 });
+    }
     return Response.json({
       error: "All configured AI providers are unavailable.",
       details: { providers: error.failures },
