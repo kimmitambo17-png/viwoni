@@ -1,5 +1,9 @@
 "use client";
 import type { AssessmentCategory } from "@/lib/db";
+import MatrixBadge from "@/components/ui/MatrixBadge";
+import ThemedButton from "@/components/ui/ThemedButton";
+import ThemedInput from "@/components/ui/ThemedInput";
+import ThemedSelect from "@/components/ui/ThemedSelect";
 
 export type AssessmentDraft = {
   id?: string;
@@ -65,7 +69,7 @@ export default function UnitAssessmentEditor({
   return (
     <div className="mt-3">
       <label className="mr-2">Quick setup
-        <select className="ml-2" defaultValue="" onChange={event => {
+        <ThemedSelect className="ml-2" defaultValue="" onChange={event => {
           const value = event.currentTarget.value;
           if (value === "Custom") return;
           const rows = presets[value];
@@ -81,39 +85,39 @@ export default function UnitAssessmentEditor({
           <option value="" disabled>Choose a preset</option>
           {Object.keys(presets).map(name => <option key={name}>{name}</option>)}
           <option>Custom</option>
-        </select>
+        </ThemedSelect>
       </label>
-      <p className={valid ? "text-emerald-300" : "text-amber-300"} role="status" aria-live="polite">
+      <MatrixBadge dot tone={valid ? "success" : "warning"} role="status" aria-live="polite">
         {valid ? "Weights total 100%." : `Weights total ${Number(totalWeight.toFixed(2))}% — ${totalWeight < 100 ? "under" : "over"} 100%. Drafts can still be saved.`}
-      </p>
+      </MatrixBadge>
       <div className="grid gap-2">
         {assessments.map((item, index) => (
           <div className="card flex flex-wrap items-end gap-2" key={item.id ?? `new-${index}`}>
-            <label>Title<br /><input value={item.title} required onChange={event => update(index, { title: event.target.value })} /></label>
-            <label>Category<br /><select value={item.category} onChange={event => update(index, { category: event.target.value as AssessmentCategory })}>
+            <label>Title<br /><ThemedInput value={item.title} required onChange={event => update(index, { title: event.target.value })} /></label>
+            <label>Category<br /><ThemedSelect value={item.category} onChange={event => update(index, { category: event.target.value as AssessmentCategory })}>
               {(["cat", "assignment", "project", "lab", "exam"] as const).map(category =>
                 <option key={category} value={category}>{category[0].toUpperCase() + category.slice(1)}</option>)}
-            </select></label>
-            <label>Max score<br /><input type="number" min="0.01" step="any" value={item.max_score}
+            </ThemedSelect></label>
+            <label>Max score<br /><ThemedInput type="number" min="0.01" step="any" value={item.max_score}
               onChange={event => update(index, { max_score: Number(event.target.value) })} /></label>
-            <label>Weight %<br /><input type="number" min="0" max="100" step="any" value={item.weight}
+            <label>Weight %<br /><ThemedInput type="number" min="0" max="100" step="any" value={item.weight}
               onChange={event => update(index, { weight: Number(event.target.value) })} /></label>
-            <label>Due date<br /><input type="datetime-local" value={dateTimeLocal(item.due_date)}
+            <label>Due date<br /><ThemedInput type="datetime-local" value={dateTimeLocal(item.due_date)}
               onChange={event => update(index, { due_date: event.target.value ? new Date(event.target.value).toISOString() : null })} /></label>
-            <button type="button" onClick={() => onChange(assessments
+            <ThemedButton variant="ghost" type="button" onClick={() => onChange(assessments
               .filter((_, current) => current !== index)
-              .map((assessment, order_index) => ({ ...assessment, order_index })))}>Remove</button>
+              .map((assessment, order_index) => ({ ...assessment, order_index })))}>Remove</ThemedButton>
           </div>
         ))}
       </div>
-      <button className="mt-2" type="button" onClick={() => onChange([...assessments, {
+      <ThemedButton className="mt-2" type="button" onClick={() => onChange([...assessments, {
         title: `Assessment ${assessments.length + 1}`,
         category: "cat",
         max_score: 30,
         weight: 0,
         due_date: null,
         order_index: assessments.length,
-      }])}>Add assessment</button>
+      }])}>Add assessment</ThemedButton>
     </div>
   );
 }

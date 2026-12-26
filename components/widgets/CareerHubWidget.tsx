@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTable, type Skill } from "@/lib/useTable";
 import { syncGitHub } from "@/lib/github";
+import ActivityHeatmap from "@/components/viz/ActivityHeatmap";
 
 const fallbackSkills = ["Python", "C", "React", "Next.js", "Git"];
 
@@ -45,7 +46,7 @@ export default function CareerHubWidget() {
       </header>
       <div className="skill-chips">{(skills.length ? skills.map(skill => skill.name) : fallbackSkills).map(skill => <span key={skill}>{skill}</span>)}</div>
       {quickAddOpen && <p className="career-quick-links"><Link href="/career/manage">Manage skills and experience →</Link></p>}
-      <div aria-label="Recent GitHub push activity heatmap" className="contribution-grid">{values.map((level, index) => <i aria-label={`${activity[dates[index]] ?? 0} public push events on ${dates[index]}`} className={`contribution-level-${level}`} key={index} />)}</div>
+      <ActivityHeatmap className="contribution-grid" label="Public GitHub push" values={values} />
       <p className="career-summary"><strong>{total} public push events</strong> in the last 7 days <span>● Less&nbsp; ▪ More</span></p>
       {activityWarning && <p className="widget-notice">{activityWarning}</p>}
     </section>

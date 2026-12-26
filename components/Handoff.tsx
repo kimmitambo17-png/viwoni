@@ -2,13 +2,17 @@
 import { useState, type FormEvent } from "react";
 import { db } from "@/lib/db";
 import { useTable } from "@/lib/useTable";
+import BentoPanel from "@/components/ui/BentoPanel";
+import DataRowCard from "@/components/ui/DataRowCard";
+import ThemedButton from "@/components/ui/ThemedButton";
+import ThemedTextarea from "@/components/ui/ThemedTextarea";
 const providers = [
   { name: "Gemini", url: "https://gemini.google.com/app", icon: "gemini" },
   { name: "NotebookLM", url: "https://notebook.google.com/", icon: "notebook" },
   { name: "Claude", url: "https://claude.ai/new", icon: "claude" },
 ] as const;
 type Note = { id: string; ref: string; provider: string; body: string };
-export default function Handoff({ scope, refKey, title, context, task }: { scope: "academics" | "career"; refKey: string; title: string; context: string; task: string }) {
+export default function Handoff({ scope, refKey, title, context, task, className = "" }: { scope: "academics" | "career"; refKey: string; title: string; context: string; task: string; className?: string }) {
   const { rows, error, run } = useTable<Note>("takeaways", "created_at");
   const [provider, setProvider] = useState("Study elsewhere");
   const [status, setStatus] = useState("");
@@ -28,13 +32,12 @@ export default function Handoff({ scope, refKey, title, context, task }: { scope
     form.reset();
   }
   return (
-    <div className="card liquid-sheen mt-3">
-      <b>Deep dive: {title}</b>
+    <BentoPanel className={`handoff-panel${className ? ` ${className}` : ""}`} eyebrow="TAKEAWAYS & NOTES" title={title}>
       <div className="my-2 flex flex-wrap items-center gap-2">
         {providers.map(({ name, url, icon }) => <a
           key={name}
           aria-label={`Open ${name}`}
-          className="card flex items-center gap-2"
+          className="handoff-provider"
           href={url}
           onClick={() => setProvider(name)}
           rel="noopener noreferrer"
@@ -47,12 +50,12 @@ export default function Handoff({ scope, refKey, title, context, task }: { scope
           </svg>
           <span>{name}</span>
         </a>)}
-        <button onClick={copy}>Copy brief</button>
-        <a download="viwoni-brief.md" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(brief)}`}>Download</a>
+        <ThemedButton onClick={copy} type="button">Copy brief</ThemedButton>
+        <a className="themed-download" download="viwoni-brief.md" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(brief)}`}>Download</a>
       </div>
-      <p>{status || error}</p>
-      <form onSubmit={save} className="flex flex-col gap-2"><textarea name="body" placeholder="Log takeaways back" required /><button>Save takeaways</button></form>
-      {rows.filter(n => n.ref === refKey).map(n => <p key={n.id} className="mt-2 whitespace-pre-wrap">{n.provider}: {n.body}</p>)}
-    </div>
+      {(status || error) && <p className={error ? "route-error" : "route-status"} role={error ? "alert" : "status"}>{status || error}</p>}
+      <form onSubmit={save} className="flex flex-col gap-2"><ThemedTextarea name="body" placeholder="Log takeaways back" required /><ThemedButton variant="primary">Save takeaways</ThemedButton></form>
+      {rows.filter(n => n.ref === refKey).map(n => <DataRowCard key={n.id} title={n.provider} detail={n.body} />)}
+    </BentoPanel>
   );
 }

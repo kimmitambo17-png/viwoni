@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import Sparkline from "@/components/viz/Sparkline";
 
 type TransactionRow = { date: string; amount: number };
 type BudgetRow = { period: string; starts: string; amount: number };
@@ -47,18 +48,12 @@ export default function MoneyWidget() {
   }, []);
 
   const progress = cap > 0 ? Math.min(100, (spent / cap) * 100) : 0;
-  const maxDaily = Math.max(1, ...dailySpend);
-  const sparkline = dailySpend.map((value, index) => {
-    const x = 2 + (index / Math.max(1, dailySpend.length - 1)) * 256;
-    const y = 42 - (value / maxDaily) * 36;
-    return `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
-  }).join(" ");
   return (
     <section className="card widget money-widget">
       <header className="widget-heading"><div><p className="eyebrow">SPENDING OVERVIEW</p><h2><Link href="/finances">Money</Link></h2></div><span className="widget-meta">THIS MONTH</span></header>
       <strong className="money-amount" data-numeric>{kes(spent)}</strong>
       <p className="money-caption">{cap ? `of ${kes(cap)} monthly budget` : "Add a monthly budget to set your spending cap."}</p>
-      <svg aria-label="Daily spending trend over the last two weeks" className="money-sparkline" preserveAspectRatio="none" role="img" viewBox="0 0 260 48"><path d={sparkline} /></svg>
+      <Sparkline className="money-sparkline" label="Daily spending trend over the last two weeks" values={dailySpend} />
       <div className="money-progress-track"><span style={{ width: `${progress}%` }} /></div>
       {error && <p className="widget-error">{error}</p>}
     </section>

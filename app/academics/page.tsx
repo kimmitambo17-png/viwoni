@@ -1,17 +1,47 @@
 "use client";
+
 import Link from "next/link";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useUnits } from "@/components/useUnits";
 import UnitAssessmentEditor, { type AssessmentDraft } from "@/components/UnitAssessmentEditor";
-import { db, earnedScore, remainingWeight } from "@/lib/db";
-import { useState } from "react";
+import { db, earnedScore, remainingWeight, type Unit } from "@/lib/db";
+import BentoPanel from "@/components/ui/BentoPanel";
+import DataRowCard from "@/components/ui/DataRowCard";
+import EmptyState from "@/components/ui/EmptyState";
+import MatrixBadge from "@/components/ui/MatrixBadge";
+import ThemedButton from "@/components/ui/ThemedButton";
+import ThemedInput from "@/components/ui/ThemedInput";
+import ThemedSelect from "@/components/ui/ThemedSelect";
+import DotProgressRing from "@/components/viz/DotProgressRing";
+
+function SemesterPanel({ title, units }: { title: string; units: Unit[] }) {
+  const scored = units.map(unit => earnedScore(unit)).filter((score): score is number => score !== null);
+  const average = scored.length ? scored.reduce((sum, score) => sum + score, 0) / scored.length : 0;
+  const weightRemaining = units.reduce((sum, unit) => sum + remainingWeight(unit), 0);
+  return (
+    <BentoPanel className="route-span-2" eyebrow="JKUAT · COURSEWORK" title={title}
+      actions={<DotProgressRing label={`${title} average: ${Math.round(average)}%`} size={62} value={average} />}>
+      <p className="route-caption">{units.length} courses · {weightRemaining.toFixed(0)}% assessment weight remaining</p>
+      <div className="route-card-list">
+        {units.map(unit => {
+          const progress = earnedScore(unit);
+          return <DataRowCard href={`/academics/${unit.id}`} key={unit.id}
+            title={<>{unit.code} · {unit.name}</>}
+            badge={<MatrixBadge dot tone={progress !== null && progress >= 70 ? "success" : "accent"}>{progress === null ? "In progress" : `${progress.toFixed(1)}% earned`}</MatrixBadge>}
+            detail={`${remainingWeight(unit).toFixed(1)}% weight remaining · ${unit.topics.filter(topic => topic.done).length}/${unit.topics.length} modules covered`} />;
+        })}
+      </div>
+    </BentoPanel>
+  );
+}
 
 export default function Academics() {
   const { units = [], error, run } = useUnits();
   const [newAssessments, setNewAssessments] = useState<AssessmentDraft[]>([]);
-  async function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
     const result = await db.from("units").insert(values).select("id").single();
     if (result.error) {
@@ -41,34 +71,34 @@ export default function Academics() {
     form.reset();
     setNewAssessments([]);
   }
-  const terms = [...new Set(units.map(u => `Year ${u.year}, semester ${u.semester}`))].sort().reverse();
+
+  const terms = [...new Set(units.map(unit => `Year ${unit.year}, semester ${unit.semester}`))].sort().reverse();
+  const semesterAverage = units.map(unit => earnedScore(unit)).filter((score): score is number => score !== null);
+  const overall = semesterAverage.length ? semesterAverage.reduce((sum, score) => sum + score, 0) / semesterAverage.length : 0;
+
   return (
-    <div className="route-stack route-stagger">
-      <p className="text-red-400">{error}</p>
-      <section className="route-group liquid-glass liquid-sheen">
-        <h2 className="!mt-0">Add a unit</h2>
-        <form onSubmit={add} className="flex flex-wrap gap-2">
-          <select name="year">{[1, 2, 3, 4].map(n => <option key={n} value={n}>Year {n}</option>)}</select>
-          <select name="semester">{[1, 2].map(n => <option key={n} value={n}>Semester {n}</option>)}</select>
-          <input name="code" placeholder="Unit code" required /><input name="name" placeholder="Unit name" required />
-          <UnitAssessmentEditor assessments={newAssessments} onChange={setNewAssessments} />
-          <button>Add unit</button>
+    <div className="route-bento-grid route-stagger">
+      <BentoPanel className="route-span-full academics-overview" eyebrow="JKUAT · YOUR LEARNING" title="Academic progress"
+        actions={<DotProgressRing label={`Overall graded progress: ${Math.round(overall)}%`} size={82} value={overall} />}>
+        <p className="route-caption">{units.length} courses tracked across {terms.length} semesters. Select a course to manage modules, assignments and exams.</p>
+        {error && <p className="route-error" role="alert">{error}</p>}
+      </BentoPanel>
+      <BentoPanel className="route-span-full" eyebrow="BUILD YOUR COURSE PLAN" title="Add a unit">
+        <form className="route-inline-form" onSubmit={add}>
+          <label>Year<ThemedSelect name="year">{[1, 2, 3, 4].map(year => <option key={year} value={year}>Year {year}</option>)}</ThemedSelect></label>
+          <label>Semester<ThemedSelect name="semester">{[1, 2].map(semester => <option key={semester} value={semester}>Semester {semester}</option>)}</ThemedSelect></label>
+          <ThemedInput aria-label="Unit code" name="code" placeholder="Unit code" required />
+          <ThemedInput aria-label="Unit name" name="name" placeholder="Unit name" required />
+          <ThemedButton variant="primary">Add unit</ThemedButton>
         </form>
-      </section>
-      {terms.map(t => {
-        const list = units.filter(u => `Year ${u.year}, semester ${u.semester}` === t);
-        const weak = list.filter(u => (earnedScore(u) ?? 100) < 70).map(u => u.code);
-        return (
-          <section className="route-group liquid-glass liquid-sheen" key={t}>
-            <h2 className="!mt-0">{t}</h2>
-            {list.map(u => <Link key={u.id} href={`/academics/${u.id}`} className="card liquid-sheen mb-2 block">
-              {u.code} {u.name}: {earnedScore(u) === null ? "–" : `${earnedScore(u)!.toFixed(1)}% earned`}
-              {" · "}{remainingWeight(u).toFixed(1)}% weight remaining
-            </Link>)}
-            <p className="text-slate-400">To improve: {weak.join(", ") || "nothing below 70% so far"}</p>
-          </section>
-        );
-      })}
+        <UnitAssessmentEditor assessments={newAssessments} onChange={setNewAssessments} />
+      </BentoPanel>
+      {terms.map(title => <SemesterPanel key={title} title={title} units={units.filter(unit => `Year ${unit.year}, semester ${unit.semester}` === title)} />)}
+      {!units.length && <BentoPanel className="route-span-full"><EmptyState title="Your semester starts here" description="Add a course above to track marks, modules and important dates." /></BentoPanel>}
+      <BentoPanel className="route-span-full" eyebrow="KEEP YOUR STUDY NOTES CLOSE" title="Course management"
+        actions={<Link className="panel-action-link" href="/career/manage">Career notes →</Link>}>
+        <p className="route-caption">Open a course card to edit grades, modules, past papers, notes and quick study prompts.</p>
+      </BentoPanel>
     </div>
   );
 }

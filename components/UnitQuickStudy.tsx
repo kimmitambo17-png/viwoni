@@ -9,6 +9,9 @@ import {
   type QuickStudyResponse,
 } from "@/lib/quick-study";
 import { notifyDataChanged } from "@/lib/data-refresh";
+import BentoPanel from "@/components/ui/BentoPanel";
+import ThemedButton from "@/components/ui/ThemedButton";
+import ThemedInput from "@/components/ui/ThemedInput";
 
 const prompts = [
   ["Explain topic", "Explain the key ideas in this unit step by step, with a clear example."],
@@ -77,21 +80,20 @@ export default function UnitQuickStudy({ unit }: { unit: Unit }) {
   }
 
   return (
-    <section className="route-panel liquid-glass liquid-sheen">
-      <h2 className="!mt-0">Quick study</h2>
-      <p className="text-slate-400">Open Ask Viwoni with this unit&apos;s topics, assessments, notes, and saved takeaways.</p>
+    <BentoPanel className="route-span-full" eyebrow="AI STUDY SUPPORT" title="Quick study">
+      <p className="route-caption">Open Ask Viwoni with this unit&apos;s topics, assessments, notes, and saved takeaways.</p>
       <label className="block">Topic or question (optional)
-        <input className="mt-1 w-full" value={focus} onChange={event => setFocus(event.target.value)} placeholder="e.g. recurrence relations" />
+        <ThemedInput className="mt-1 w-full" value={focus} onChange={event => setFocus(event.target.value)} placeholder="e.g. recurrence relations" />
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
-        {prompts.map(([label, prompt]) => <button key={label} type="button" onClick={() => study(prompt)}>{label}</button>)}
+        {prompts.map(([label, prompt]) => <ThemedButton key={label} type="button" onClick={() => study(prompt)}>{label}</ThemedButton>)}
       </div>
       {status && <p className="mt-2" role="status">{status}</p>}
       {response && <div className="card mt-3">
         <h3 className="!mt-0">Viwoni&apos;s study response</h3>
         <p className="whitespace-pre-wrap">{response.response}</p>
-        <button type="button" onClick={saveResponse}>Save response to takeaways</button>
+        <ThemedButton type="button" onClick={saveResponse}>Save response to takeaways</ThemedButton>
       </div>}
-    </section>
+    </BentoPanel>
   );
 }
