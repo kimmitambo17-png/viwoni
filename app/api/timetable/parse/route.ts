@@ -8,6 +8,7 @@ import {
 import { configurationResponse, session } from "@/lib/server";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const SlotSchema = z.object({
   unit_code: z.string().trim().min(1).max(40),
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
     response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(55_000),
       body: JSON.stringify({
         contents: [{
           role: "user",
@@ -84,6 +85,7 @@ export async function POST(req: Request) {
           ],
         }],
         generationConfig: {
+          thinkingConfig: { thinkingLevel: "LOW" },
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
@@ -112,7 +114,7 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     const message = error instanceof Error && error.name === "TimeoutError"
-      ? "Gemini timetable parsing timed out. Try a smaller or clearer file."
+      ? "Gemini timetable parsing timed out after 55 seconds. Retry; if it persists, check the Gemini model and service availability."
       : "Could not reach Gemini to parse this timetable.";
     return Response.json({ error: message }, { status: 502 });
   }
