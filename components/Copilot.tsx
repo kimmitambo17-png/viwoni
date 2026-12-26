@@ -399,6 +399,7 @@ export default function Copilot({ hidden = false }: { hidden?: boolean }) {
           hidden={!open}
         >
           <header className="copilot-header">
+            <span aria-hidden="true" className="copilot-sheet-handle" />
             <div>
               <h2 id="viwoni-copilot-title">Viwoni Copilot</h2>
               <p>Tier-0 free overseer</p>

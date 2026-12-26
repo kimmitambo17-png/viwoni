@@ -19,6 +19,28 @@ const navigation = [
   { label: "Goals", mark: "◎", href: "/finances" },
   { label: "Daily", mark: "☼", href: "/daily" },
 ];
+const mobileNavigation = [
+  { label: "Dashboard", icon: "dashboard", href: "/" },
+  { label: "Academics", icon: "academics", href: "/academics" },
+  { label: "Career", icon: "career", href: "/career" },
+  { label: "Money", icon: "money", href: "/finances" },
+  { label: "Daily", icon: "daily", href: "/daily" },
+] as const;
+
+function MobileNavigationIcon({ name }: { name: typeof mobileNavigation[number]["icon"] }) {
+  const paths = {
+    dashboard: ["M3 11 12 3l9 8v10h-6v-6H9v6H3z"],
+    academics: ["M4 4h16v16H4z", "M8 8h8", "M8 12h8", "M8 16h5"],
+    career: ["M4 19 10 13l4 3 6-9", "M14 7h6v6"],
+    money: ["M12 2v20", "M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"],
+    daily: ["M12 3v2", "M12 19v2", "m4.22 4.22 1.42 1.42", "m18.36 18.36 1.42 1.42", "M3 12h2", "M19 12h2", "m4.22 19.78 1.42-1.42", "m18.36 5.64 1.42-1.42", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"],
+  } satisfies Record<typeof mobileNavigation[number]["icon"], string[]>;
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      {paths[name].map(path => <path d={path} key={path} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />)}
+    </svg>
+  );
+}
 
 export default function Gate({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState<boolean>();
@@ -48,6 +70,11 @@ export default function Gate({ children }: { children: ReactNode }) {
     const up = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "up";
     const { error } = up ? await db.auth.signUp(creds) : await db.auth.signInWithPassword(creds);
     setMessage(error?.message ?? (up ? "Check your email if confirmation is on." : ""));
+  }
+
+  async function signOut() {
+    const { error } = await db.auth.signOut();
+    if (error) setMessage(error.message);
   }
 
   useEffect(() => {
@@ -84,16 +111,39 @@ export default function Gate({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="workspace">
+        <header className="mobile-header">
+          <Link aria-label="Viwoni dashboard" className="mobile-wordmark" href="/"><ViwoniLogo wordmark /></Link>
+          <div className="mobile-header-actions">
+            <ThemeSwitcher compact />
+            <button aria-label="Sign out" className="mobile-signout-button" onClick={() => void signOut()} title="Sign out" type="button">
+              <span className="user-avatar">K</span>
+            </button>
+          </div>
+        </header>
         <header className="topbar">
           <WorkspaceTabs editing={editingLayout} pathname={pathname} />
           <div className="topbar-actions"><PreferenceSyncStatus /><ThemeSwitcher compact /><button className="signout-button" onClick={async () => {
-            const { error } = await db.auth.signOut();
-            if (error) setMessage(error.message);
+            await signOut();
           }} type="button"><span className="user-avatar">K</span><span>Sign out</span></button></div>
         </header>
         {message && <p aria-live="polite" className="workspace-message" role="alert">{message}</p>}
         <main className="workspace-main glass-enter">{children}</main>
       </div>
+      <nav aria-label="Primary navigation" className="mobile-bottom-nav">
+        {mobileNavigation.map(item => {
+          const active = item.href === "/"
+            ? pathname === "/"
+            : item.href === "/finances"
+              ? pathname === "/money" || pathname.startsWith("/finances")
+              : pathname.startsWith(item.href);
+          return (
+            <Link aria-current={active ? "page" : undefined} className={`mobile-nav-link${active ? " active" : ""}`} href={item.href} key={item.href}>
+              <MobileNavigationIcon name={item.icon} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
       <Copilot hidden={editingLayout} />
     </div>
   );
