@@ -1,5 +1,10 @@
 export const GH_USER = "kimmitambo17-png";
-export type Digest = { at: string; pushes: number; repos: { name: string; html_url: string; language: string | null; pushed_at: string }[] };
+export type Digest = {
+  at: string;
+  pushes: number;
+  activity?: { date: string; count: number }[];
+  repos: { name: string; html_url: string; language: string | null; pushed_at: string }[];
+};
 export async function syncGitHub(force = false): Promise<{ digest?: Digest; warning?: string }> {
   let old: Digest | undefined;
   try { old = JSON.parse(localStorage.getItem("gh") ?? "null") ?? undefined; } catch {}
@@ -11,7 +16,18 @@ export async function syncGitHub(force = false): Promise<{ digest?: Digest; warn
       return r.json();
     };
     const [repos, events] = await Promise.all([get("repos?sort=pushed&per_page=10"), get("events/public?per_page=100")]);
-    const digest = { at: new Date().toISOString(), repos, pushes: events.filter((e: { type: string }) => e.type === "PushEvent").length };
+    const pushes = events.filter((event: { type: string }) => event.type === "PushEvent");
+    const activity = new Map<string, number>();
+    for (const event of pushes as { created_at: string }[]) {
+      const date = event.created_at.slice(0, 10);
+      activity.set(date, (activity.get(date) ?? 0) + 1);
+    }
+    const digest = {
+      at: new Date().toISOString(),
+      repos,
+      pushes: pushes.length,
+      activity: [...activity].map(([date, count]) => ({ date, count })),
+    };
     try { localStorage.setItem("gh", JSON.stringify(digest)); } catch {}
     return { digest };
   } catch (e) {

@@ -1,52 +1,98 @@
 "use client";
-import Link from "next/link";
+
+import { useEffect, useMemo, useState } from "react";
 import { useUnits } from "@/components/useUnits";
-import Today from "@/components/Today";
-import Overseer from "@/components/Overseer";
-import { earnedScore, remainingWeight } from "@/lib/db";
+import { widgetRegistry, type WidgetId } from "@/lib/widgetRegistry";
+import { readUserConfig, saveUserConfig } from "@/lib/dashboard-preferences";
+import { db } from "@/lib/db";
+
+const LAYOUT_KEY = "viwoni_dashboard_widgets";
+const defaultWidgets: WidgetId[] = ["academics", "calendar", "companion", "focus", "tasks", "money", "career", "health"];
+
+function isWidgetId(value: unknown): value is WidgetId {
+  return widgetRegistry.some(widget => widget.id === value);
+}
 
 export default function Dashboard() {
   const { units, error } = useUnits();
-  if (!units) return <p className="p-4">{error || "Loading…"}</p>;
-  const latest = Math.max(0, ...units.map(u => u.year * 10 + u.semester));
-  const current = units.filter(u => u.year * 10 + u.semester === latest);
-  const mathsForScience = units.find(u => u.code.toUpperCase() === "SMA2101" || u.name.toLowerCase().includes("maths for science"));
-  const featuredUnits = mathsForScience && !current.some(u => u.id === mathsForScience.id)
-    ? [...current, mathsForScience]
-    : current;
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
-  const upcoming = units.flatMap(u => u.assessments.map(a => ({ ...a, u })))
-    .filter(a => a.due >= today).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5);
+  const [widgets, setWidgets] = useState<WidgetId[]>(defaultWidgets);
+  const [editing, setEditing] = useState(false);
+  const [layoutMessage, setLayoutMessage] = useState("");
+  const availableWidgets = useMemo(() => widgetRegistry.filter(widget => widgets.includes(widget.id)), [widgets]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("edit-layout") === "1") {
+      setEditing(true);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    try {
+      const saved = window.localStorage.getItem(LAYOUT_KEY);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setWidgets(parsed.filter(isWidgetId));
+      }
+    } catch {
+      setLayoutMessage("Saved layout could not be loaded from this device.");
+    }
+
+    let active = true;
+    const syncLayout = async () => {
+      try {
+        const config = await readUserConfig();
+        if (!active || !config || !Array.isArray(config.widgets)) return;
+        const saved = config.widgets.filter(isWidgetId);
+        if (saved.length) {
+          setWidgets(saved);
+          window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(saved));
+        }
+      } catch {
+        if (active) setLayoutMessage("Could not sync your layout from your account.");
+      }
+    };
+    void syncLayout();
+    const { data } = db.auth.onAuthStateChange(() => { void syncLayout(); });
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    const toggleEdit = () => setEditing(value => !value);
+    window.addEventListener("viwoni:edit-layout", toggleEdit);
+    return () => window.removeEventListener("viwoni:edit-layout", toggleEdit);
+  }, []);
+
+  function toggleWidget(id: WidgetId) {
+    const next = widgets.includes(id) ? widgets.filter(value => value !== id) : [...widgets, id];
+    setWidgets(next);
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
+    } catch {
+      setLayoutMessage("Layout changed, but this browser could not save it.");
+    }
+    void saveUserConfig({ widgets: next }).then(
+      () => setLayoutMessage("Layout synced to your account."),
+      () => setLayoutMessage("Layout saved on this device; account sync failed."),
+    );
+  }
+
+  if (!units) return <p className="p-4">{error || "Loading your dashboard…"}</p>;
+
   return (
-    <div className="bento-grid route-stagger mt-4 grid grid-cols-1 gap-4 md:grid-cols-12">
-      <Link href="/academics" className="card glass-hover md:col-span-8">
-        <h1 className="mb-1 text-2xl font-semibold">JKUAT academic progress</h1>
-        <p className="text-muted mb-4">Current units and progress at a glance.</p>
-        {featuredUnits.map(u => (
-          <div key={u.id} className="mb-2">
-            {u.code} {u.name}: {earnedScore(u) == null ? "no marks yet" : `${earnedScore(u)!.toFixed(1)}% earned`}
-            {" · "}{remainingWeight(u).toFixed(1)}% remaining
-            <div className="glass-progress-track h-2"><div className="glass-progress-fill" style={{ width: `${Math.min(100, earnedScore(u) ?? 0)}%` }} /></div>
-          </div>
-        ))}
-        {!featuredUnits.length && <p className="text-muted">Add your first unit in Academics.</p>}
-        {!mathsForScience && <p className="text-muted mt-3">SMA2101 Maths For science · Add this unit in Academics to track it.</p>}
-      </Link>
-      <section className="card glass-hover md:col-span-4">
-        <h2 className="!mt-0">Coming up</h2>
-        {upcoming.map(a => <p key={a.id}><Link href={`/academics/${a.u.id}`}>{a.due}: {a.u.code} {a.kind}, {a.title}</Link></p>)}
-        {!upcoming.length && <p className="text-muted">No upcoming dates.</p>}
-      </section>
-      <Today />
-      <Overseer units={units} />
-      <Link href="/health" className="card glass-hover md:col-span-6">
-        <h2 className="!mt-0">Health</h2>
-        <p className="text-muted">Open your health and wellness tracker.</p>
-      </Link>
-      <Link href="/finances" className="card glass-hover md:col-span-6">
-        <h2 className="!mt-0">Finances</h2>
-        <p className="text-muted">Open your money tracker.</p>
-      </Link>
+    <div className="dashboard-content">
+      <header className="dashboard-welcome">
+        <div><p className="eyebrow">YOUR DAY, IN ONE PLACE</p><h1>HELLO KIM<span>.</span></h1><p className="text-muted">A little structure goes a long way. Here’s your command center.</p></div>
+        <button aria-expanded={editing} className={`edit-layout-button${editing ? " is-active" : ""}`} onClick={() => setEditing(value => !value)} type="button">{editing ? "Done editing" : "Edit layout"} <span aria-hidden="true">⌘</span></button>
+      </header>
+      {editing && <section aria-label="Widget catalog" className="widget-catalog">
+        <div><p className="eyebrow">WIDGET CATALOG</p><strong>Choose what belongs on your dashboard</strong></div>
+        {widgetRegistry.map(widget => <label key={widget.id}><input checked={widgets.includes(widget.id)} onChange={() => toggleWidget(widget.id)} type="checkbox" />{widget.label}</label>)}
+      </section>}
+      {layoutMessage && <p aria-live="polite" className="layout-message">{layoutMessage}</p>}
+      <div className="dashboard-grid">
+        {availableWidgets.map(({ id, component: Widget }) => <div className={`dashboard-grid-item widget-${id}`} data-widget={id} id={id === "calendar" ? "coming-up-calendar" : id === "tasks" ? "today-tasks" : undefined} key={id}><Widget units={units} /></div>)}
+      </div>
     </div>
   );
 }

@@ -312,6 +312,15 @@ export default function Copilot() {
   }, []);
 
   useEffect(() => {
+    const openChat = () => {
+      setOpen(true);
+      setHasOpened(true);
+    };
+    window.addEventListener("viwoni:open-copilot", openChat);
+    return () => window.removeEventListener("viwoni:open-copilot", openChat);
+  }, []);
+
+  useEffect(() => {
     if (!fullscreen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
