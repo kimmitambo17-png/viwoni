@@ -1,5 +1,5 @@
 import { configurationResponse, session } from "@/lib/server";
-import { isAllowedPushEndpoint } from "@/lib/push-endpoint";
+import { isAllowedPushEndpoint, resolvePushDeviceType } from "@/lib/push-endpoint";
 
 export const runtime = "nodejs";
 
@@ -42,13 +42,19 @@ export async function POST(req: Request) {
   }
 
   const label = typeof subscription.device_label === "string" ? subscription.device_label.slice(0, 120) : "";
+  const deviceType = resolvePushDeviceType(
+    "deviceType" in body ? body.deviceType : undefined,
+    req.headers.get("user-agent"),
+  );
   const { error } = await auth.db.from("push_subscriptions").upsert({
     user_id: auth.user.id,
     endpoint: subscription.endpoint,
     p256dh: subscription.keys.p256dh,
     auth: subscription.keys.auth,
     device_label: label,
-  }, { onConflict: "endpoint" });
+    device_type: deviceType,
+    last_seen_at: new Date().toISOString(),
+  }, { onConflict: "user_id,endpoint" });
   if (error) return Response.json({ error: `Could not save this device: ${error.message}` }, { status: 500 });
   return Response.json({ ok: true });
 }

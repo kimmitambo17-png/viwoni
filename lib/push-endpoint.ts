@@ -5,6 +5,19 @@ const PUSH_HOSTS = [
   "webpush.icloud.com",
 ];
 
+export type PushDeviceType = "mobile" | "desktop";
+
+export function detectPushDeviceType(userAgent?: string | null): PushDeviceType {
+  return /android|iphone|ipad|ipod|mobile|windows phone|webos|blackberry|iemobile|opera mini/i
+    .test(userAgent ?? "")
+    ? "mobile"
+    : "desktop";
+}
+
+export function resolvePushDeviceType(value: unknown, userAgent?: string | null): PushDeviceType {
+  return value === "mobile" || value === "desktop" ? value : detectPushDeviceType(userAgent);
+}
+
 export function isAllowedPushEndpoint(value: string) {
   try {
     const endpoint = new URL(value);

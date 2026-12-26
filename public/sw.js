@@ -1,3 +1,18 @@
+function detectDeviceType() {
+  return /android|iphone|ipad|ipod|mobile|windows phone|webos|blackberry|iemobile|opera mini/i.test(navigator.userAgent)
+    ? "mobile"
+    : "desktop";
+}
+
+let deviceType = detectDeviceType();
+
+self.addEventListener("message", event => {
+  if (event.data?.type === "VIWONI_DEVICE_TYPE" &&
+      (event.data.deviceType === "mobile" || event.data.deviceType === "desktop")) {
+    deviceType = event.data.deviceType;
+  }
+});
+
 self.addEventListener("push", event => {
   let payload = {};
   try {
@@ -11,7 +26,10 @@ self.addEventListener("push", event => {
     body: typeof payload.body === "string" ? payload.body : "You have an update.",
     icon: typeof payload.icon === "string" ? payload.icon : "/icon.svg",
     badge: typeof payload.badge === "string" ? payload.badge : "/favicon.svg",
-    data: { url: typeof payload.url === "string" ? payload.url : "/" },
+    data: {
+      url: typeof payload.url === "string" ? payload.url : "/",
+      deviceType,
+    },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });

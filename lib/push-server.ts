@@ -7,6 +7,8 @@ type SubscriptionRow = {
   endpoint: string;
   p256dh: string;
   auth: string;
+  device_type: "mobile" | "desktop";
+  last_seen_at: string;
 };
 
 let configured = false;
@@ -30,12 +32,37 @@ export type PushMessage = {
   url: string;
 };
 
-export async function sendPushToUser(db: SupabaseClient, userId: string, message: PushMessage) {
+export type PushDeliveryOptions = {
+  endpoint?: string;
+  activeWithinMinutes?: number;
+};
+
+export async function sendPushToUser(
+  db: SupabaseClient,
+  userId: string,
+  message: PushMessage,
+  options: PushDeliveryOptions = {},
+) {
   configureWebPush();
-  const { data, error } = await db.from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .eq("user_id", userId);
+  const getSubscriptions = async (lastSeenAfter?: string) => {
+    let query = db.from("push_subscriptions")
+      .select("id, endpoint, p256dh, auth, device_type, last_seen_at")
+      .eq("user_id", userId);
+    if (options.endpoint) query = query.eq("endpoint", options.endpoint);
+    if (lastSeenAfter) query = query.gte("last_seen_at", lastSeenAfter);
+    return query;
+  };
+  let { data, error } = await getSubscriptions(
+    options.activeWithinMinutes === undefined
+      ? undefined
+      : new Date(Date.now() - options.activeWithinMinutes * 60_000).toISOString(),
+  );
   if (error) throw new Error(`Could not load push subscriptions: ${error.message}`);
+  if (options.activeWithinMinutes !== undefined && !data?.length) {
+    const fallback = await getSubscriptions();
+    if (fallback.error) throw new Error(`Could not load fallback push subscriptions: ${fallback.error.message}`);
+    data = fallback.data;
+  }
 
   let sent = 0;
   let expired = 0;

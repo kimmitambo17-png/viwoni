@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { addCalendarDays, nairobiDate, weekday } from "@/lib/nairobi-time";
 import { db } from "@/lib/db";
+import { detectPushDeviceType } from "@/lib/push-endpoint";
 import BentoPanel from "@/components/ui/BentoPanel";
 import ThemedButton from "@/components/ui/ThemedButton";
 import ThemedInput from "@/components/ui/ThemedInput";
@@ -188,8 +189,31 @@ export function NotificationSettings() {
     message.startsWith("Notification permission") ||
     message.startsWith("Web Push is not") ||
     message.startsWith("No active") ||
+    message.startsWith("This device") ||
     message.startsWith("The notification") ||
+    message.startsWith("Device presence update failed") ||
     message.startsWith("Test sent. Some devices");
+
+  const authorizedRequest = useCallback(async (path: string, method: "POST" | "DELETE", body?: unknown) => {
+    const { data, error } = await db.auth.getSession();
+    if (error || !data.session) throw new Error(error?.message ?? "Sign in again.");
+    const response = await fetch(path, {
+      method,
+      headers: {
+        authorization: `Bearer ${data.session.access_token}`,
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const errorMessage = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+        ? result.error
+        : "The notification request failed.";
+      throw new Error(errorMessage);
+    }
+    return result;
+  }, []);
 
   useEffect(() => {
     if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -219,6 +243,65 @@ export function NotificationSettings() {
     });
   }, []);
 
+  useEffect(() => {
+    let endpoint: string | undefined;
+    let interval: number | undefined;
+    let lastHeartbeatAt = 0;
+    let requestInFlight = false;
+
+    const heartbeat = async (eventTriggered = false) => {
+      if (!endpoint || document.visibilityState !== "visible" || requestInFlight) return;
+      const now = Date.now();
+      const minimumGap = eventTriggered ? 5_000 : 60_000;
+      if (now - lastHeartbeatAt < minimumGap) return;
+      lastHeartbeatAt = now;
+      requestInFlight = true;
+      try {
+        await authorizedRequest("/api/push/heartbeat", "POST", { endpoint });
+      } catch (error) {
+        setMessage(`Device presence update failed: ${error instanceof Error ? error.message : "Unknown error."}`);
+      } finally {
+        requestInFlight = false;
+      }
+    };
+    const startInterval = () => {
+      if (interval === undefined) interval = window.setInterval(() => { void heartbeat(); }, 60_000);
+    };
+    const stopInterval = () => {
+      if (interval !== undefined) {
+        window.clearInterval(interval);
+        interval = undefined;
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void heartbeat(true);
+        startInterval();
+      } else {
+        stopInterval();
+      }
+    };
+    const onFocus = () => { void heartbeat(true); };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onFocus);
+    void navigator.serviceWorker?.getRegistration("/").then(async registration => {
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) return;
+      endpoint = subscription.endpoint;
+      void heartbeat(true);
+      if (document.visibilityState === "visible") startInterval();
+    }).catch(error => {
+      setMessage(`Could not initialize device presence: ${error instanceof Error ? error.message : "Unknown error."}`);
+    });
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onFocus);
+      stopInterval();
+    };
+  }, [authorizedRequest]);
+
   function update<K extends keyof typeof preferences>(key: K, value: (typeof preferences)[K]) {
     setPreferences(previous => ({ ...previous, [key]: value }));
   }
@@ -240,27 +323,6 @@ export function NotificationSettings() {
     setBusy(false);
   }
 
-  async function authorizedRequest(path: string, method: "POST" | "DELETE", body?: unknown) {
-    const { data, error } = await db.auth.getSession();
-    if (error || !data.session) throw new Error(error?.message ?? "Sign in again.");
-    const response = await fetch(path, {
-      method,
-      headers: {
-        authorization: `Bearer ${data.session.access_token}`,
-        ...(body ? { "content-type": "application/json" } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-    const result: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      const errorMessage = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
-        ? result.error
-        : "The notification request failed.";
-      throw new Error(errorMessage);
-    }
-    return result;
-  }
-
   async function enableDevice() {
     setBusy(true);
     setMessage("");
@@ -279,6 +341,11 @@ export function NotificationSettings() {
         : "Notification permission was not granted.");
 
       const registration = await navigator.serviceWorker.register("/sw.js");
+      const deviceType = detectPushDeviceType(navigator.userAgent);
+      (registration.active ?? registration.waiting ?? registration.installing)?.postMessage({
+        type: "VIWONI_DEVICE_TYPE",
+        deviceType,
+      });
       const existing = await registration.pushManager.getSubscription();
       const subscription = existing ?? await registration.pushManager.subscribe({
         userVisibleOnly: true,
@@ -290,6 +357,7 @@ export function NotificationSettings() {
         endpoint: subscription.endpoint,
         keys,
         device_label: navigator.userAgent.slice(0, 120),
+        deviceType,
       });
       setHasSubscription(true);
       setMessage("Web Push is enabled on this device.");
@@ -323,7 +391,12 @@ export function NotificationSettings() {
     setBusy(true);
     setMessage("");
     try {
-      const result = await authorizedRequest("/api/push/test", "POST", {}) as { warning?: string };
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) throw new Error("This device does not have an active push subscription.");
+      const result = await authorizedRequest("/api/push/test", "POST", {
+        endpoint: subscription.endpoint,
+      }) as { warning?: string };
       setMessage(result.warning ? `Test sent. ${result.warning}` : "Test notification sent.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not send the test notification.");

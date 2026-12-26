@@ -67,7 +67,7 @@ async function sendOnce(
 
   let result: Awaited<ReturnType<typeof sendPushToUser>>;
   try {
-    result = await sendPushToUser(db, userId, message);
+    result = await sendPushToUser(db, userId, message, { activeWithinMinutes: 3 });
   } catch (error) {
     const { error: releaseError } = await db.from("notification_deliveries")
       .delete().eq("user_id", userId).eq("notification_key", key).eq("status", "pending");
