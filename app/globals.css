@@ -4158,6 +4158,7 @@ h2 {
 
 .assessment-table-scroll,
 .crud-table {
+  width: 100%;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -4372,8 +4373,27 @@ h2 {
   width: 100%;
 }
 
+.crud-quick-add-form {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.crud-quick-add-form .crud-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.crud-quick-add-form .crud-row-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
 .crud-quick-add {
-  padding: 0 11rem 2.5rem 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0 0 5rem;
 }
 
 @keyframes pet-hop {
@@ -4420,6 +4440,15 @@ h2 {
   .crud-grid-row {
     grid-template-columns: repeat(var(--crud-columns), minmax(7rem, 1fr)) auto;
   }
+
+  .crud-quick-add-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .crud-quick-add-form .crud-row-actions {
+    grid-column: 1;
+  }
+
   .workspace-main { padding-bottom: max(6rem, calc(env(safe-area-inset-bottom) + 6rem)); }
   .dashboard-grid-item.size-1x1,
   .dashboard-grid-item.size-2x1,

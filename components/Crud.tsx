@@ -63,21 +63,22 @@ export default function Crud({ title, table, fields, order, onRows }: {
   }
 
   function form(row?: Row) {
-    return <form className="crud-grid-row" style={gridStyle} onSubmit={event => void save(event, row?.id)}>
+    return <form className={`crud-grid-row ${row ? "crud-edit-form" : "crud-quick-add-form"}`}
+      style={gridStyle} onSubmit={event => void save(event, row?.id)}>
       {fields.map(([raw, type]) => {
         const name = raw.replace("?", "");
         const required = !raw.endsWith("?");
-        return <label key={name} className="crud-field" role="cell">
+        return <label key={name} className="crud-field w-full min-w-0" role="cell">
           <span>{name.replace(/_/g, " ")}</span>
           {Array.isArray(type)
-            ? <ThemedSelect aria-label={name} name={name} defaultValue={row?.[name] ?? type[0]} required={required}>
+            ? <ThemedSelect aria-label={name} className="w-full min-w-0" name={name} defaultValue={row?.[name] ?? type[0]} required={required}>
               {type.map(option => <option key={option}>{option}</option>)}
             </ThemedSelect>
-            : <ThemedInput aria-label={name} name={name} type={type} step="any" required={required} defaultValue={row?.[name] ?? ""} />}
+            : <ThemedInput aria-label={name} className="w-full min-w-0" name={name} type={type} step="any" required={required} defaultValue={row?.[name] ?? ""} />}
         </label>;
       })}
       <div className="crud-row-actions" role="cell">
-        <ThemedButton variant="primary">{row ? "Save" : "Add"}</ThemedButton>
+        <ThemedButton className={row ? "" : "w-full sm:w-auto"} variant="primary">{row ? "Save" : "Add"}</ThemedButton>
         {row && <ThemedButton variant="ghost" type="button" onClick={() => setEditing("")}>Cancel</ThemedButton>}
       </div>
     </form>;
@@ -86,7 +87,7 @@ export default function Crud({ title, table, fields, order, onRows }: {
   return (
     <BentoPanel className="route-bento-panel route-span-2" eyebrow="YOUR RECORDS" title={title}>
       {error && <p className="route-error" role="alert">{error}</p>}
-      <div className="crud-table" role="table" aria-label={title}>
+      <div className="crud-table w-full overflow-x-auto" role="table" aria-label={title}>
         <div className="crud-grid-row crud-table-header" role="row" style={gridStyle}>
           {fields.map(([raw]) => <span role="columnheader" key={raw}>{raw.replace("?", "").replace(/_/g, " ")}</span>)}
           <span role="columnheader">Actions</span>
