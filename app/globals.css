@@ -276,13 +276,24 @@ body::before {
 
 .card {
   @apply rounded-2xl p-4;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
   animation: liquid-enter 680ms cubic-bezier(0.16, 1.2, 0.3, 1) both;
+}
+
+.card.overflow-auto {
+  overflow: auto;
 }
 
 input,
 select,
 textarea {
   @apply max-w-full rounded-lg px-3 py-2;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid var(--glass-border);
   background: var(--control-surface);
   color: var(--text-color);
@@ -353,6 +364,8 @@ h2 {
 }
 
 .glass-progress-track {
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
   border-radius: 9999px;
   background: var(--progress-track);
@@ -360,6 +373,7 @@ h2 {
 
 .glass-progress-fill {
   position: relative;
+  max-width: 100%;
   overflow: hidden;
   height: 100%;
   border-radius: inherit;
@@ -873,6 +887,9 @@ h2 {
 
 .route-bento-grid > * {
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .route-span-2 {
@@ -884,7 +901,11 @@ h2 {
 }
 
 .bento-panel {
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
   border-radius: 1.5rem;
   padding: clamp(1rem, 2vw, 1.35rem);
 }
@@ -931,7 +952,10 @@ h2 {
 .themed-input,
 .themed-select,
 .themed-textarea {
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
   border: 1px solid var(--glass-border);
   border-radius: 0.9rem;
   background: var(--control-surface);
@@ -1304,6 +1328,8 @@ h2 {
 
 .viz-dot-bar {
   display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   gap: 0.28rem;
   margin-block: 0.65rem;
 }
@@ -1521,6 +1547,9 @@ h2 {
 }
 
 .budget-route-track {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   height: 0.45rem;
   overflow: hidden;
   border-radius: 999px;
@@ -1529,6 +1558,7 @@ h2 {
 }
 
 .budget-route-track span {
+  max-width: 100%;
   display: block;
   height: 100%;
   border-radius: inherit;
@@ -2354,11 +2384,17 @@ h2 {
 }
 
 .dashboard-grid-item {
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .dashboard-grid-item > .widget {
+  width: 100%;
+  max-width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
 .widget-academics,
@@ -2415,6 +2451,13 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.9rem;
   margin-top: 1rem;
+}
+
+.academic-courses > *,
+.career-repo-list > *,
+.quick-link-grid > *,
+.streak-dots > * {
+  min-width: 0;
 }
 
 .academic-course {
@@ -2841,6 +2884,7 @@ h2 {
 
 .timer-presets {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.2rem;
   margin: 0.5rem 0 1rem;
@@ -2972,6 +3016,9 @@ h2 {
 }
 
 .money-progress-track {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   height: 0.3rem;
   overflow: hidden;
   border-radius: 999px;
@@ -2979,6 +3026,7 @@ h2 {
 }
 
 .money-progress-track span {
+  max-width: 100%;
   display: block;
   height: 100%;
   border-radius: inherit;
@@ -2998,8 +3046,12 @@ h2 {
 
 .contribution-grid {
   display: grid;
-  grid-template-columns: repeat(13, 1fr);
+  grid-template-columns: repeat(13, minmax(0, 1fr));
   gap: 0.32rem;
+}
+
+.contribution-grid > * {
+  min-width: 0;
 }
 
 .contribution-grid i {
@@ -4093,6 +4145,9 @@ h2 {
 }
 
 .assessment-budget {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   height: 0.45rem;
   overflow: hidden;
   border: 1px solid var(--glass-border);
@@ -4101,6 +4156,7 @@ h2 {
 }
 
 .assessment-budget > span {
+  max-width: 100%;
   display: block;
   height: 100%;
   border-radius: inherit;
@@ -4126,11 +4182,26 @@ h2 {
 }
 
 .assessment-quick-add {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1.5fr) minmax(7rem, 0.7fr) minmax(6rem, 0.6fr) minmax(6rem, 0.6fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 0.5rem;
-  padding-right: 5.5rem;
+  min-width: 0;
+}
+
+.assessment-quick-add > .themed-input {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.assessment-quick-add > .assessment-category-select {
+  min-width: 0;
+  flex: 1 1 7rem;
+}
+
+.assessment-quick-add > .assessment-quick-number {
+  min-width: 0;
+  flex: 1 1 6rem;
 }
 
 .assessment-category-select {
@@ -4159,6 +4230,7 @@ h2 {
 .assessment-table-scroll,
 .crud-table {
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -4195,8 +4267,16 @@ h2 {
 
 .assessment-category-pills {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   gap: 0.2rem;
-  white-space: nowrap;
+}
+
+.assessment-category-pills [role="group"] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.2rem;
 }
 
 .assessment-category-pill {
@@ -4421,15 +4501,6 @@ h2 {
 @media (max-width: 680px) {
   .assessment-editor-heading {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .assessment-quick-add {
-    grid-template-columns: minmax(0, 1fr) minmax(6rem, 0.7fr);
-    padding-right: 4.5rem;
-  }
-
-  .assessment-quick-add > :first-child {
-    grid-column: 1 / -1;
   }
 
   .assessment-save-bar,

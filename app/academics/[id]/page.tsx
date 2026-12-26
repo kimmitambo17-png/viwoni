@@ -152,7 +152,7 @@ export default function UnitPage() {
       </nav>
 
       {activeTab === "Overview" && <>
-        <BentoPanel className="route-span-2" eyebrow="ASSESSMENT WEIGHTS" title="Grade assessments">
+        <BentoPanel className="route-span-full" eyebrow="ASSESSMENT WEIGHTS" title="Grade assessments">
           <UnitAssessmentEditor assessments={assessmentDrafts} onChange={setAssessmentDrafts} />
           <div className="assessment-save-bar">
             <ThemedButton className="mt-3" onClick={() => void saveAssessmentSetup()} type="button" variant="primary">Save assessment setup</ThemedButton>
