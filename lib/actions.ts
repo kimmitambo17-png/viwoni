@@ -1,10 +1,22 @@
 import { z } from "zod";
+import { unitAssessmentPreviewLines } from "@/lib/action-preview";
 
 const date = z.iso.date();
 const text = z.string().trim().min(1).max(80);
 const money = z.number().positive().max(10_000_000).multipleOf(0.01);
 const assessmentCategory = z.enum(["cat", "assignment", "project", "lab", "exam"]);
+const normalizedAssessmentCategory = z.preprocess(
+  value => typeof value === "string" ? value.trim().toLowerCase() : value,
+  assessmentCategory,
+);
 const assessmentDate = z.union([z.iso.datetime(), date]).nullable().optional();
+type AssessmentCategory = z.infer<typeof assessmentCategory>;
+const replaceAssessment = z.strictObject({
+  title: text,
+  category: normalizedAssessmentCategory.nullish(),
+  max_points: z.number().positive().max(1000),
+  weight_pct: z.number().min(0).max(100),
+});
 const year = z.preprocess(value => {
   if (typeof value !== "string") return value;
   const match = value.trim().match(/^(?:year\s*)?([1-4])(?:\s+semester\s*[1-2])?$/i);
@@ -19,11 +31,18 @@ const semester = z.preprocess(value => {
 const ActionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("create_unit"), year, semester, code: text, name: text }),
   z.strictObject({
+    type: z.literal("replace_assessments"),
+    unit: text,
+    assessments: z.array(replaceAssessment).min(1).max(40)
+      .refine(rows => new Set(rows.map(row => row.title.toLowerCase().replace(/[^a-z0-9]/g, ""))).size === rows.length,
+        "Assessment titles must be unique."),
+  }),
+  z.strictObject({
     type: z.literal("configure_unit_assessments"),
     unit: text,
     assessments: z.array(z.strictObject({
       title: text,
-      category: assessmentCategory,
+      category: normalizedAssessmentCategory.nullish(),
       maxScore: z.number().positive().max(1000),
       weight: z.number().min(0).max(100),
       dueDate: assessmentDate,
@@ -50,7 +69,39 @@ const ActionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("record_income"), date, amount: money, from: text }),
   z.strictObject({ type: z.literal("set_monthly_budget"), starts: date, amount: money, category: text.optional() }),
   z.strictObject({ type: z.literal("set_savings_target"), goal: text, target: money, deadline: date }),
-]);
+]).transform(action => {
+  const inferCategory = (title: string): AssessmentCategory => {
+    if (/\bcat\b/i.test(title)) return "cat";
+    if (/\bexam\b|\bfinal\b/i.test(title)) return "exam";
+    if (/\bproject\b/i.test(title)) return "project";
+    if (/\blab\b/i.test(title)) return "lab";
+    return "assignment";
+  };
+  if (action.type === "replace_assessments") {
+    return {
+      type: "configure_unit_assessments" as const,
+      unit: action.unit,
+      assessments: action.assessments.map(item => ({
+        title: item.title,
+        category: item.category ?? inferCategory(item.title),
+        maxScore: item.max_points,
+        weight: item.weight_pct,
+        dueDate: null,
+      })),
+    };
+  }
+  if (action.type === "configure_unit_assessments") {
+    return {
+      ...action,
+      assessments: action.assessments.map(item => ({
+        ...item,
+        category: item.category ?? inferCategory(item.title),
+        dueDate: item.dueDate ?? null,
+      })),
+    };
+  }
+  return action;
+});
 export const Action = z.preprocess(value => {
   if (
     typeof value === "object" &&
@@ -131,20 +182,15 @@ export function prepare(a: Action, d: Data): { plan: object; lines: string[] } {
         : item.dueDate ?? null,
       order_index,
     }));
-    const total = assessments.reduce((sum, item) => sum + item.weight, 0);
+    const existingLine = `Existing structure: ${u.unit_assessments.length
+      ? u.unit_assessments.map(item => {
+        const score = item.assessment_scores.find(value => value.score !== null)?.score;
+        return `${item.title} (${item.category}, ${item.weight}%, max ${item.max_score}${score == null ? "" : `, score ${score}`})`;
+      }).join(", ")
+      : "empty"}`;
     return {
       plan: { unit_id: u.id, assessments },
-      lines: [
-        `unit_assessments: replace ${u.code} structure with ${assessments.length} assessments`,
-        `Existing structure: ${u.unit_assessments.length
-          ? u.unit_assessments.map(item => {
-            const score = item.assessment_scores.find(value => value.score !== null)?.score;
-            return `${item.title} (${item.category}, ${item.weight}%, max ${item.max_score}${score == null ? "" : `, score ${score}`})`;
-          }).join(", ")
-          : "empty"}`,
-        ...assessments.map(item => `${item.title}: ${item.category}, ${item.max_score} points, ${item.weight}%${item.due_date ? `, due ${item.due_date}` : ""}`),
-        `Total weight: ${Number(total.toFixed(2))}%${Math.abs(total - 100) < 0.01 ? "" : " (draft; should equal 100%)"}`,
-      ],
+      lines: unitAssessmentPreviewLines(u.code, existingLine, a.assessments),
     };
   }
   if (a.type === "record_assessment") {

@@ -200,7 +200,9 @@ function Panel({
     const proposal = committedPreview.lines.join("\n");
     for (let i = historyRef.current.length - 1; i >= 0; i--) {
       const message = historyRef.current[i];
-      if (message.role === "model" && message.text.includes(proposal)) {
+      const editedAssessmentProposal = committedPreview.action.type === "configure_unit_assessments" &&
+        message.text.includes(`unit_assessments: replace ${committedPreview.action.unit} structure`);
+      if (message.role === "model" && (message.text.includes(proposal) || editedAssessmentProposal)) {
         historyRef.current[i] = { ...message, text: `${message.text}\nThe proposed change was committed.` };
         return;
       }
@@ -375,7 +377,7 @@ export default function Copilot({ hidden = false }: { hidden?: boolean }) {
         className="copilot-launcher liquid-pill liquid-sheen"
         onClick={toggleDrawer}
         type="button"
-        hidden={hidden}
+        hidden={hidden || open}
       >
         <span aria-hidden="true" className="copilot-orb"><span /></span>
         <span>{open ? "Copilot open" : "Ask Viwoni"}</span>

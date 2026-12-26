@@ -4,7 +4,7 @@ import { parsePreferredProvider } from "../../../lib/agents";
 import { completeWithFailover, hasConfiguredProvider, ProviderRoutingError } from "../../../lib/ai-providers";
 import { buildCopilotPrompt } from "../../../lib/copilot-context";
 import { financeContext } from "../../../lib/finance-context";
-import { stripJsonCodeFence, unitActionValidationMessage } from "../../../lib/copilot-output";
+import { actionValidationMessage, stripJsonCodeFence, unitActionValidationMessage } from "../../../lib/copilot-output";
 import { configurationResponse, loadData, loadFinanceSummary, session } from "../../../lib/server";
 import { ConversationHistorySchema } from "../../../lib/conversation";
 
@@ -14,7 +14,8 @@ const SYSTEM_INSTRUCTION = `You are Viwoni, a student's assistant. Answer briefl
 Return exactly one raw JSON object matching this shape: {"reply":"string","action":object or null}. Do not include markdown, code fences, or text outside the JSON. Do not include fields not listed in the matching action shape.
 Use these exact action shapes:
 - Add a unit: {"type":"create_unit","year":1,"semester":1,"code":"ICS 2001","name":"Computer Systems"}. Year is the course year, an integer from 1 to 4; semester is an integer from 1 to 2. Convert phrases such as "Year 1" and "Semester 1" to those numbers. This action has no date or marks fields.
-- Configure unit grades: {"type":"configure_unit_assessments","unit":"unit code or name","assessments":[{"title":"CAT 1","category":"cat","maxScore":30,"weight":10,"dueDate":null},{"title":"Main Exam","category":"exam","maxScore":100,"weight":70,"dueDate":null}]}. Categories are cat, assignment, project, lab, exam. Use each assessment's own maximum score and weight; do not assume weights total 100 if the user has not specified them.
+- Replace or update multiple unit assessment weights: {"type":"replace_assessments","unit":"unit code or name","assessments":[{"title":"CAT 1","category":"cat","max_points":30,"weight_pct":10},{"title":"Main Exam","category":"exam","max_points":100,"weight_pct":70}]}. Include every assessment in the replacement. Categories are cat, assignment, project, lab, exam; category may be omitted and is inferred from the title (CAT, exam, lab, project, or assignment). Preserve the user's exact marks and weights; a total other than 100% is allowed and will be shown as a warning for review. Do not save without confirmation.
+- Legacy configure unit grades (accepted for compatibility): {"type":"configure_unit_assessments","unit":"unit code or name","assessments":[{"title":"CAT 1","category":"cat","maxScore":30,"weight":10,"dueDate":null},{"title":"Main Exam","category":"exam","maxScore":100,"weight":70,"dueDate":null}]}. Categories are cat, assignment, project, lab, exam.
 - Record an assessment score: {"type":"record_assessment","unit":"unit code or name","label":"CAT 1","category":"cat","score":20,"outOf":30}. Use the configured assessment title and maximum score. Category may be cat, assignment, project, lab, or exam. Do not invent a score.
 - Plan for an event: {"type":"create_reminder_and_study_plan","title":"event title","date":"YYYY-MM-DD","unit":null,"reminders":[{"title":"reminder","date":"YYYY-MM-DD"}],"blocks":[{"title":"study block","date":"YYYY-MM-DD","time":"09:00"}]}. Unit may be omitted or null; reminders and blocks may be empty arrays.
 - Budget money received: {"type":"budget_and_save_income","from":"source","amount":100,"date":"YYYY-MM-DD","allocations":[{"category":"Food","amount":50}],"savings":null}. Savings may instead be {"goal":"goal name","amount":20}.
@@ -125,6 +126,12 @@ export async function POST(req: Request) {
 
   const action = Action.safeParse(out.action);
   if (!action.success) {
+    const validationIssues = action.error.issues;
+    console.warn("Copilot action validation failed", validationIssues.map(issue => ({
+      code: issue.code,
+      path: issue.path.map(String),
+      message: issue.message,
+    })));
     const isUnitAction = unitQuestion || (
       typeof out.action === "object" &&
       out.action !== null &&
@@ -134,7 +141,7 @@ export async function POST(req: Request) {
     return Response.json({
       answer: isUnitAction
         ? unitActionValidationMessage(action.error.issues)
-        : "I couldn't turn that into a safe record. Check the required fields and try again.",
+        : actionValidationMessage(action.error.issues),
       model,
       ...providerMetadata,
     });
