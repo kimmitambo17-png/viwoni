@@ -265,7 +265,7 @@ function Panel({
   );
 }
 
-export default function Copilot() {
+export default function Copilot({ hidden = false }: { hidden?: boolean }) {
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -299,6 +299,12 @@ export default function Copilot() {
     window.addEventListener("storage", syncAgent);
     return () => window.removeEventListener("storage", syncAgent);
   }, []);
+
+  useEffect(() => {
+    if (!hidden) return;
+    setOpen(false);
+    setFullscreen(false);
+  }, [hidden]);
 
   useEffect(() => {
     const onQuickStudyRequest = (event: Event) => {
@@ -369,6 +375,7 @@ export default function Copilot() {
         className="copilot-launcher liquid-pill liquid-sheen"
         onClick={toggleDrawer}
         type="button"
+        hidden={hidden}
       >
         <span aria-hidden="true" className="copilot-orb"><span /></span>
         <span>{open ? "Copilot open" : "Ask Viwoni"}</span>

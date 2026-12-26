@@ -166,27 +166,28 @@ test("successful mutations notify active data refresh subscribers", () => {
   notifyDataChanged(target);
   assert.equal(refreshes, 1);
 });
-test("minimalist theme selection persists and applies without browser globals", () => {
+test("Nothing OS theme selection persists and applies without browser globals", () => {
   const values = new Map();
   const storage = {
     getItem: key => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
   };
   const root = { dataset: {} };
-  const minimalistOption = THEMES.find(([value]) => value === "minimalist");
+  const nothingOption = THEMES.find(([value]) => value === "nothing");
 
-  assert.deepEqual(minimalistOption, ["minimalist", "Minimalist (Nothing OS)"]);
-  assert.equal(isTheme("minimalist"), true);
-  saveTheme(storage, "minimalist");
+  assert.deepEqual(nothingOption, ["nothing", "Nothing OS"]);
+  assert.equal(isTheme("nothing"), true);
+  saveTheme(storage, "nothing");
   applyTheme(root, readSavedTheme(storage));
-  assert.equal(values.get(THEME_STORAGE_KEY), "minimalist");
-  assert.equal(root.dataset.theme, "minimalist");
+  assert.equal(values.get(THEME_STORAGE_KEY), "nothing");
+  assert.equal(root.dataset.theme, "nothing");
 });
 test("theme preferences fall back to the legacy key or safe default", () => {
-  const values = new Map([["viwoni-theme", "nordic-frost"]]);
+  const values = new Map([["viwoni-theme", "glass"]]);
   const storage = { getItem: key => values.get(key) ?? null };
-  assert.equal(readSavedTheme(storage), "nordic-frost");
-  assert.equal(readSavedTheme({ getItem: () => "not-a-theme" }), "glass-dark");
+  assert.equal(readSavedTheme(storage), "glass");
+  assert.equal(readSavedTheme({ getItem: key => key === THEME_STORAGE_KEY ? null : "nordic-frost" }), "glass");
+  assert.equal(readSavedTheme({ getItem: () => "not-a-theme" }), "nothing");
 });
 test("Monday plan", () => assert.equal(prepare(Action.parse({ type: "create_reminder_and_study_plan", title: "CAT", date: "2026-12-28", reminders: [{ title: "CAT tomorrow", date: "2026-12-27" }], blocks: [{ title: "Revise", date: "2026-12-26", time: "09:00" }] }), d).plan.tasks.length, 3));
 test("HELB over-allocation", () => assert.throws(() => prepare(Action.parse({ type: "budget_and_save_income", from: "HELB", amount: 100, date: "2026-12-24", allocations: [{ category: "Food", amount: 90 }], savings: { goal: "Buffer", amount: 20 } }), d), /more than/));

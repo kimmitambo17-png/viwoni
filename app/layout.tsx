@@ -5,7 +5,11 @@ import Gate from "@/components/Gate";
 import LiquidGlassEffects from "@/components/LiquidGlassEffects";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
-export const metadata = { title: "Viwoni" };
+export const metadata = {
+  title: "Viwoni",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/favicon.svg", apple: "/icon.svg" },
+};
 
 const themeInitScript = `try {
   var theme = localStorage.getItem("viwoni_theme") || localStorage.getItem("viwoni-theme");

@@ -18,6 +18,10 @@ export default function FocusTimerWidget() {
   }, [running]);
 
   useEffect(() => {
+    window.dispatchEvent(new CustomEvent("viwoni:focus-state", { detail: running }));
+  }, [running]);
+
+  useEffect(() => {
     if (secondsLeft === 0) setRunning(false);
   }, [secondsLeft]);
 

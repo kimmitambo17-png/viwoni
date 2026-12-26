@@ -18,7 +18,7 @@ import {
   type Theme,
 } from "@/lib/theme";
 import { db } from "@/lib/db";
-import { readUserConfig, saveUserConfig } from "@/lib/dashboard-preferences";
+import { readUserConfig, retryUserConfigSync, saveUserConfig } from "@/lib/dashboard-preferences";
 
 type ThemeContextValue = {
   theme: Theme;
@@ -64,7 +64,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         if (active) setStorageMessage("Could not sync your theme preference from your account.");
       }
     };
-    const { data } = db.auth.onAuthStateChange(() => { void syncFromAccount(); });
+    const { data } = db.auth.onAuthStateChange((_event, session) => {
+      void syncFromAccount();
+      if (session) void retryUserConfigSync().catch(() => undefined);
+    });
     void syncFromAccount();
     window.addEventListener("storage", syncStorage);
     return () => {

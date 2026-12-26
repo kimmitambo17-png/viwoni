@@ -18,9 +18,9 @@ export function readSavedTheme(storage: Pick<Storage, "getItem">): Theme {
   if (isTheme(saved)) return saved;
   const legacy = storage.getItem(LEGACY_THEME_STORAGE_KEY);
   if (isTheme(legacy)) return legacy;
-  if (saved === "minimalist") return "nothing";
-  if (saved === "glass-dark" || saved === "glass-light") return "glass";
-  if (saved) return "glass";
+  const previous = saved ?? legacy;
+  if (previous === "minimalist") return "nothing";
+  if (["glass-dark", "glass-light", "neon-cyber", "gta-vi", "nordic-frost", "emerald-terminal"].includes(previous ?? "")) return "glass";
   return "nothing";
 }
 
