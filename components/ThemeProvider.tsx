@@ -6,19 +6,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import {
   applyTheme,
   isTheme,
-  readSavedTheme,
+  resolveAccountTheme,
   saveTheme,
   THEME_CHANGED_EVENT,
   type Theme,
 } from "@/lib/theme";
 import { db } from "@/lib/db";
-import { readUserConfig, retryUserConfigSync, saveUserConfig } from "@/lib/dashboard-preferences";
+import { retryUserConfigSync, saveUserConfig } from "@/lib/dashboard-preferences";
 
 type ThemeContextValue = {
   theme: Theme;
@@ -31,44 +32,67 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("nothing");
   const [storageMessage, setStorageMessage] = useState("");
+  const authenticated = useRef(false);
+  const userId = useRef<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = readSavedTheme(window.localStorage);
-      applyTheme(document.documentElement, saved);
-      setThemeState(saved);
-    } catch {
-      applyTheme(document.documentElement, "nothing");
-      setStorageMessage("Theme preference could not be loaded from this browser.");
-    }
-
     let active = true;
+
+    const syncFromAccount = async (id: string) => {
+      let config: unknown;
+      try {
+        const { data, error } = await db.from("user_preferences")
+          .select("config")
+          .eq("user_id", id)
+          .maybeSingle();
+        if (error) throw error;
+        config = data?.config;
+      } catch {
+        if (!active || userId.current !== id) return;
+        applyTheme(document.documentElement, "nothing");
+        setThemeState("nothing");
+        setStorageMessage("Could not sync your theme preference from your account.");
+        return;
+      }
+      if (!active || userId.current !== id) return;
+      const nextTheme = resolveAccountTheme(config);
+      applyTheme(document.documentElement, nextTheme);
+      setThemeState(nextTheme);
+      try {
+        saveTheme(window.localStorage, nextTheme);
+        setStorageMessage("");
+      } catch {
+        setStorageMessage("Theme applied, but this browser could not save it.");
+      }
+    };
+
+    const onAuthStateChange = (_event: string, session: { user: { id: string } } | null) => {
+      const nextUserId = session?.user.id ?? null;
+      if (!nextUserId) {
+        authenticated.current = false;
+        userId.current = null;
+        applyTheme(document.documentElement, "nothing");
+        setThemeState("nothing");
+        setStorageMessage("");
+        return;
+      }
+      if (userId.current === nextUserId) return;
+
+      authenticated.current = true;
+      userId.current = nextUserId;
+      applyTheme(document.documentElement, "nothing");
+      setThemeState("nothing");
+      void syncFromAccount(nextUserId);
+      void retryUserConfigSync().catch(() => undefined);
+    };
+
+    const { data } = db.auth.onAuthStateChange(onAuthStateChange);
     const syncStorage = (event: StorageEvent) => {
-      if (event.key !== "viwoni_theme" && event.key !== "viwoni-theme") return;
-      try {
-        const nextTheme = readSavedTheme(window.localStorage);
-        applyTheme(document.documentElement, nextTheme);
-        setThemeState(nextTheme);
-      } catch {
-        setStorageMessage("Theme preference could not be loaded from this browser.");
-      }
+      if (!authenticated.current || (event.key !== "viwoni_theme" && event.key !== "viwoni-theme")) return;
+      const nextTheme = isTheme(event.newValue) ? event.newValue : "nothing";
+      applyTheme(document.documentElement, nextTheme);
+      setThemeState(nextTheme);
     };
-    const syncFromAccount = async () => {
-      try {
-        const config = await readUserConfig();
-        if (!active || !config || !isTheme(config.theme)) return;
-        applyTheme(document.documentElement, config.theme);
-        setThemeState(config.theme);
-        saveTheme(window.localStorage, config.theme);
-      } catch {
-        if (active) setStorageMessage("Could not sync your theme preference from your account.");
-      }
-    };
-    const { data } = db.auth.onAuthStateChange((_event, session) => {
-      void syncFromAccount();
-      if (session) void retryUserConfigSync().catch(() => undefined);
-    });
-    void syncFromAccount();
     window.addEventListener("storage", syncStorage);
     return () => {
       active = false;
@@ -78,6 +102,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setTheme = useCallback((nextTheme: Theme) => {
+    if (!authenticated.current) return;
     applyTheme(document.documentElement, nextTheme);
     setThemeState(nextTheme);
     window.dispatchEvent(new CustomEvent(THEME_CHANGED_EVENT, { detail: nextTheme }));

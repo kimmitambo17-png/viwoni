@@ -13,6 +13,12 @@ export function isTheme(value: unknown): value is Theme {
   return THEMES.some(([theme]) => theme === value);
 }
 
+export function resolveAccountTheme(config: unknown): Theme {
+  if (!config || typeof config !== "object" || Array.isArray(config)) return "nothing";
+  const theme = "theme" in config ? config.theme : undefined;
+  return isTheme(theme) ? theme : "nothing";
+}
+
 export function readSavedTheme(storage: Pick<Storage, "getItem">): Theme {
   const saved = storage.getItem(THEME_STORAGE_KEY);
   if (isTheme(saved)) return saved;

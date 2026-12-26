@@ -63,7 +63,6 @@ export default function Gate({ children }: { children: ReactNode }) {
   if (!signedIn) return (
     <form onSubmit={submit} className="card auth-card glass-enter mx-auto mt-20 flex max-w-sm flex-col gap-3">
       <h1 className="text-2xl font-bold"><ViwoniLogo wordmark /></h1>
-      <ThemeSwitcher />
       <input name="email" type="email" placeholder="Email" required />
       <input name="password" type="password" placeholder="Password" minLength={8} required />
       <button value="in">Sign in</button><button value="up">Create account</button>

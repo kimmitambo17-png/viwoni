@@ -5,7 +5,7 @@ import { earnedScore, remainingWeight } from "../lib/db.ts";
 import { stripJsonCodeFence, unitActionValidationMessage } from "../lib/copilot-output.ts";
 import { appendConversation, ConversationHistorySchema, MAX_HISTORY_MESSAGES, promptInputReducer, toGeminiContents } from "../lib/conversation.ts";
 import { notifyDataChanged, subscribeToDataChanges } from "../lib/data-refresh.ts";
-import { applyTheme, isTheme, readSavedTheme, saveTheme, THEME_STORAGE_KEY, THEMES } from "../lib/theme.ts";
+import { applyTheme, isTheme, readSavedTheme, resolveAccountTheme, saveTheme, THEME_STORAGE_KEY, THEMES } from "../lib/theme.ts";
 const d = {
   today: "2026-12-24",
   goals: [],
@@ -188,6 +188,11 @@ test("theme preferences fall back to the legacy key or safe default", () => {
   assert.equal(readSavedTheme(storage), "glass");
   assert.equal(readSavedTheme({ getItem: key => key === THEME_STORAGE_KEY ? null : "nordic-frost" }), "glass");
   assert.equal(readSavedTheme({ getItem: () => "not-a-theme" }), "nothing");
+});
+test("account themes use Nothing OS when no saved account theme exists", () => {
+  assert.equal(resolveAccountTheme({ theme: "minimal" }), "minimal");
+  assert.equal(resolveAccountTheme({}), "nothing");
+  assert.equal(resolveAccountTheme({ theme: "not-a-theme" }), "nothing");
 });
 test("Monday plan", () => assert.equal(prepare(Action.parse({ type: "create_reminder_and_study_plan", title: "CAT", date: "2026-12-28", reminders: [{ title: "CAT tomorrow", date: "2026-12-27" }], blocks: [{ title: "Revise", date: "2026-12-26", time: "09:00" }] }), d).plan.tasks.length, 3));
 test("HELB over-allocation", () => assert.throws(() => prepare(Action.parse({ type: "budget_and_save_income", from: "HELB", amount: 100, date: "2026-12-24", allocations: [{ category: "Food", amount: 90 }], savings: { goal: "Buffer", amount: 20 } }), d), /more than/));
