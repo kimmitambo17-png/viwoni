@@ -40,8 +40,8 @@ export default function UnitPage() {
   const unit = units?.find(item => item.id === id);
   useEffect(() => {
     if (unit) {
-      setAssessmentDrafts(unit.unit_assessments.map(({ id: assessmentId, title, category, max_score, weight, due_date, order_index }) => ({
-        id: assessmentId, title, category, max_score, weight, due_date, order_index,
+      setAssessmentDrafts(unit.unit_assessments.map(({ id: assessmentId, title, category, max_score, weight, due_date, notes, order_index }) => ({
+        id: assessmentId, title, category, max_score, weight, due_date, notes, order_index,
       })));
     }
   }, [unit]);
@@ -76,12 +76,12 @@ export default function UnitPage() {
         : []),
       ...assessmentDrafts.filter(item => item.id).map(item => db.from("unit_assessments").update({
         title: item.title, category: item.category, max_score: item.max_score,
-        weight: item.weight, due_date: item.due_date, order_index: item.order_index,
+        weight: item.weight, due_date: item.due_date, notes: item.notes, order_index: item.order_index,
       }).eq("id", item.id!)),
       ...(assessmentDrafts.some(item => !item.id)
         ? [db.from("unit_assessments").insert(assessmentDrafts.filter(item => !item.id).map(item => ({
           unit_id: id, title: item.title, category: item.category, max_score: item.max_score,
-          weight: item.weight, due_date: item.due_date, order_index: item.order_index,
+          weight: item.weight, due_date: item.due_date, notes: item.notes, order_index: item.order_index,
         })))]
         : []),
     ];
@@ -154,7 +154,9 @@ export default function UnitPage() {
       {activeTab === "Overview" && <>
         <BentoPanel className="route-span-2" eyebrow="ASSESSMENT WEIGHTS" title="Grade assessments">
           <UnitAssessmentEditor assessments={assessmentDrafts} onChange={setAssessmentDrafts} />
-          <ThemedButton className="mt-3" onClick={() => void saveAssessmentSetup()} type="button" variant="primary">Save assessment setup</ThemedButton>
+          <div className="assessment-save-bar">
+            <ThemedButton className="mt-3" onClick={() => void saveAssessmentSetup()} type="button" variant="primary">Save assessment setup</ThemedButton>
+          </div>
           <div className="course-assessment-list">
             {unit.unit_assessments.map(item => {
               const score = item.assessment_scores[0];

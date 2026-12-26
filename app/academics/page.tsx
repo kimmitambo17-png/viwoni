@@ -56,6 +56,7 @@ export default function Academics() {
         max_score: item.max_score,
         weight: item.weight,
         due_date: item.due_date,
+        notes: item.notes,
         order_index: item.order_index,
       })));
       if (saveError) {

@@ -4062,6 +4062,320 @@ h2 {
   display: none !important;
 }
 
+.assessment-editor {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.assessment-editor-heading {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.4fr) minmax(8rem, 1fr);
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.assessment-editor-heading > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.assessment-section-label,
+.assessment-table-header {
+  color: var(--muted-color);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.64rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.assessment-budget {
+  height: 0.45rem;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass-surface-strong);
+}
+
+.assessment-budget > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--focus-color);
+  transition: width 180ms ease, background-color 180ms ease;
+}
+
+.assessment-budget > span.is-over {
+  background: var(--accent-color);
+}
+
+.assessment-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.assessment-presets .themed-button {
+  min-height: 1.9rem;
+  border-color: var(--glass-border);
+  padding: 0.3rem 0.65rem;
+  font-size: 0.68rem;
+}
+
+.assessment-quick-add {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.5fr) minmax(7rem, 0.7fr) minmax(6rem, 0.6fr) minmax(6rem, 0.6fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+  padding-right: 5.5rem;
+}
+
+.assessment-category-select {
+  min-width: 0;
+  min-height: 2.45rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--control-surface);
+  color: var(--text-color);
+  padding: 0.45rem 0.7rem;
+}
+
+.assessment-quick-number,
+.assessment-detail-popover label {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+  color: var(--muted-color);
+  font-size: 0.68rem;
+}
+
+.assessment-quick-number .themed-input {
+  width: 100%;
+}
+
+.assessment-table-scroll,
+.crud-table {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.assessment-table {
+  min-width: 900px;
+}
+
+.assessment-table-header,
+.assessment-table-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.4fr) minmax(17rem, 2fr) minmax(9rem, 0.9fr) minmax(9rem, 0.9fr) minmax(6rem, 0.55fr);
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.assessment-table-header {
+  padding: 0.45rem 0.7rem;
+}
+
+.assessment-table-row {
+  min-height: 3.5rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.95rem;
+  background: color-mix(in srgb, var(--glass-surface-strong) 52%, transparent);
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.6rem;
+}
+
+.assessment-table-row > [role="cell"]:first-child .themed-input {
+  width: 100%;
+}
+
+.assessment-category-pills {
+  display: flex;
+  gap: 0.2rem;
+  white-space: nowrap;
+}
+
+.assessment-category-pill {
+  min-height: 1.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-color);
+  cursor: pointer;
+  font-size: 0.62rem;
+  padding: 0.25rem 0.48rem;
+}
+
+.assessment-category-pill.active {
+  border-color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-color) 16%, var(--glass-surface));
+  color: var(--text-color);
+}
+
+.assessment-category-pill:focus-visible,
+.assessment-details summary:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+.assessment-stepper {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.assessment-stepper .themed-input {
+  width: 100%;
+  min-width: 3.5rem;
+  padding-inline: 0.35rem;
+  text-align: center;
+}
+
+.assessment-step-button.themed-button {
+  width: 1.7rem;
+  min-height: 1.7rem;
+  height: 1.7rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  font-size: 0.9rem;
+}
+
+.assessment-details {
+  position: relative;
+  color: var(--text-color);
+  font-size: 0.7rem;
+}
+
+.assessment-details summary {
+  width: fit-content;
+  color: var(--accent-color);
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.assessment-detail-popover {
+  display: grid;
+  min-width: 13rem;
+  gap: 0.55rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.85rem;
+  background: var(--glass-surface-strong);
+  margin-top: 0.45rem;
+  padding: 0.65rem;
+}
+
+.assessment-detail-popover .themed-input,
+.assessment-detail-popover .themed-textarea {
+  width: 100%;
+}
+
+.assessment-empty,
+.assessment-budget-note {
+  color: var(--muted-color);
+  font-size: 0.75rem;
+}
+
+.assessment-empty {
+  margin: 0.7rem;
+}
+
+.assessment-budget-note {
+  margin: 0;
+}
+
+.assessment-undo-toast {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.65rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass-surface-strong);
+  color: var(--text-color);
+  font-size: 0.75rem;
+  padding: 0.3rem 0.45rem 0.3rem 0.8rem;
+}
+
+.assessment-undo-toast .themed-button {
+  min-height: 1.9rem;
+  color: var(--accent-color);
+}
+
+.assessment-save-bar {
+  padding: 0 11rem 2.5rem 0;
+}
+
+.crud-grid-row {
+  display: grid;
+  grid-template-columns: repeat(var(--crud-columns), minmax(7rem, 1fr)) auto;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: max-content;
+}
+
+.crud-table-header {
+  color: var(--muted-color);
+  font-size: 0.66rem;
+  font-weight: 650;
+  padding: 0.45rem 0.7rem;
+  text-transform: uppercase;
+}
+
+.crud-table-data {
+  min-height: 3rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--glass-surface-strong) 50%, transparent);
+  margin-block: 0.35rem;
+  padding: 0.3rem 0.6rem;
+}
+
+.crud-cell-value {
+  overflow: hidden;
+  color: var(--text-color);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crud-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.crud-row-actions .themed-button {
+  min-height: 2rem;
+  padding: 0.3rem 0.6rem;
+}
+
+.crud-table-edit {
+  margin-block: 0.35rem;
+}
+
+.crud-grid-row .crud-field {
+  display: grid;
+  min-width: 7rem;
+  gap: 0.25rem;
+  color: var(--muted-color);
+  font-size: 0.65rem;
+  text-transform: capitalize;
+}
+
+.crud-grid-row .crud-field .themed-input,
+.crud-grid-row .crud-field .themed-select {
+  width: 100%;
+}
+
+.crud-quick-add {
+  padding: 0 11rem 2.5rem 0;
+}
+
 @keyframes pet-hop {
   from { transform: translateY(0) rotate(-2deg); }
   to { transform: translateY(-0.45rem) rotate(2deg); }
@@ -4085,6 +4399,27 @@ h2 {
 }
 
 @media (max-width: 680px) {
+  .assessment-editor-heading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .assessment-quick-add {
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, 0.7fr);
+    padding-right: 4.5rem;
+  }
+
+  .assessment-quick-add > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .assessment-save-bar,
+  .crud-quick-add {
+    padding: 0 0 5rem;
+  }
+
+  .crud-grid-row {
+    grid-template-columns: repeat(var(--crud-columns), minmax(7rem, 1fr)) auto;
+  }
   .workspace-main { padding-bottom: max(6rem, calc(env(safe-area-inset-bottom) + 6rem)); }
   .dashboard-grid-item.size-1x1,
   .dashboard-grid-item.size-2x1,

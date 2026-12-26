@@ -19,6 +19,7 @@ export type UnitAssessment = {
   max_score: number;
   weight: number;
   due_date: string | null;
+  notes: string;
   order_index: number;
   created_at: string;
   assessment_scores: AssessmentScore[];
